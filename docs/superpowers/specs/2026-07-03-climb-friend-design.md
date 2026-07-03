@@ -175,9 +175,13 @@ stage is an independently testable unit with a clear input → output.
    body scale. Two thresholds map it to green / yellow / red. When the base has
    collapsed, the same offset reads as more severe — the desired coaching
    signal.
-7. **Smoothing & confidence.** Landmarks, COG, and the balance number get light
-   temporal smoothing (a One-Euro filter, params in `params.smoothing`) so the
-   dot and colors do not jitter. **`analysis.json` stores the smoothed values**
+7. **Smoothing & confidence.** Landmarks and COG get light temporal smoothing (a
+   One-Euro filter, params in `params.smoothing`) so the dot and colors do not
+   jitter. The balance `offset` is derived directly from the smoothed COG + base
+   each frame (NOT separately smoothed): the base geometry changes discretely
+   when a foot plants/lifts, so a lagging filter would report an offset
+   inconsistent with the base the overlay draws. **`analysis.json` stores the
+   smoothed values**
    — the renderer therefore stays a pure, stateless function of a single frame's
    data (critical for the shared viewer/export renderer). Raw landmarks are not
    persisted. Per-frame `confidence` is the **mean MediaPipe visibility of the 8

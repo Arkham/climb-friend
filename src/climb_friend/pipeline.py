@@ -100,8 +100,13 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         window = (0, max(0, n - 1))
     start_i, end_i = window
 
-    # raw offsets over frames (None where not scorable), then smoothed
-    raw_offset = [None] * n
+    # Per-frame offset, derived directly from the (already smoothed) COG + base.
+    # We deliberately do NOT run a separate smoothing pass on the offset: the
+    # base geometry changes discretely when a foot plants/lifts, and a lagging
+    # filter would report an offset inconsistent with the base the overlay draws
+    # (e.g. red while the COG sits inside a two-foot base). The smoothed COG keeps
+    # this stable frame to frame.
+    frame_offset = [None] * n
     base_cache = [None] * n
     for i in range(n):
         active = start_i <= i <= end_i
@@ -115,18 +120,7 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         )
         base_cache[i] = base
         if base is not None and body_scales[i]:
-            raw_offset[i] = offset_for(cogs[i][0], base, body_scales[i])
-
-    off_filter = None
-    smooth_offset = [None] * n
-    for i in range(n):
-        if raw_offset[i] is None:
-            off_filter = None
-            continue
-        if off_filter is None:
-            sm = params.smoothing
-            off_filter = OneEuroFilter(fps, sm["min_cutoff"], sm["beta"], sm["d_cutoff"])
-        smooth_offset[i] = off_filter(raw_offset[i])
+            frame_offset[i] = offset_for(cogs[i][0], base, body_scales[i])
 
     y_thr = params.balance_thresholds["yellow"]
     r_thr = params.balance_thresholds["red"]
@@ -179,7 +173,7 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         elif base is None:
             balance = Balance(state="dynamic")
         else:
-            off = smooth_offset[i]
+            off = frame_offset[i]
             if off is None:  # base present but body_scale was 0 -> not scorable
                 balance = Balance(state="low_confidence")
             else:
