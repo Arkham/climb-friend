@@ -18,14 +18,13 @@ async function main() {
   const show = { skeleton: true, cog: true, base: true };
   const opts = (): RenderOpts => ({ thresholds, show });
 
-  function sizeCanvas() {
-    canvas.width = video.clientWidth;
-    canvas.height = video.clientHeight;
-  }
-  video.addEventListener("loadedmetadata", sizeCanvas);
-  window.addEventListener("resize", sizeCanvas);
-
   function render() {
+    // Keep the drawing buffer matched to the video's displayed size so overlay
+    // coordinates (normalized * canvas size) line up with the frame.
+    if (canvas.width !== video.clientWidth || canvas.height !== video.clientHeight) {
+      canvas.width = video.clientWidth;
+      canvas.height = video.clientHeight;
+    }
     const f = frameAtTime(analysis, video.currentTime);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (f) drawOverlay(ctx, f, { width: canvas.width, height: canvas.height }, opts());
