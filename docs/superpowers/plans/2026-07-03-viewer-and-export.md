@@ -92,6 +92,7 @@ for `green|yellow|red`; `null` otherwise.
     "vite": "^5.4.0",
     "vitest": "^2.1.0",
     "canvas": "^2.11.2",
+    "@types/node": "^22.0.0",
     "@playwright/test": "^1.47.0"
   }
 }
@@ -106,7 +107,7 @@ for `green|yellow|red`; `null` otherwise.
     "moduleResolution": "bundler",
     "strict": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "skipLibCheck": true,
     "noEmit": true
   },
@@ -166,20 +167,26 @@ from climb_friend.pipeline import run  # noqa: E402
 from climb_friend.pose import FakePoseProvider  # noqa: E402
 
 
-def pose(foot_y, x=0.5):
+def pose(foot_y, dx=0.0):
+    """Feet stay planted (fixed x 0.44/0.56); the upper body leans by dx so the
+    COG drifts off the base of support (produces green -> yellow -> red)."""
     lm = np.zeros((33, 3))
     lm[:, 2] = 1.0
+    ux = 0.5 + dx                   # upper-body / hips center (leans laterally)
+    fxl, fxr = 0.44, 0.56           # planted feet, fixed regardless of dx
+    hl, hr = ux - 0.06, ux + 0.06   # hips follow the lean
+    kl, kr = (fxl + hl) / 2, (fxr + hr) / 2  # knees between fixed ankles and hips
     pts = {
-        L.LEFT_EAR: (x - 0.03, foot_y - 0.72), L.RIGHT_EAR: (x + 0.03, foot_y - 0.72),
-        L.LEFT_SHOULDER: (x - 0.08, foot_y - 0.62), L.RIGHT_SHOULDER: (x + 0.08, foot_y - 0.62),
-        L.LEFT_ELBOW: (x - 0.10, foot_y - 0.50), L.RIGHT_ELBOW: (x + 0.10, foot_y - 0.50),
-        L.LEFT_WRIST: (x - 0.10, foot_y - 0.40), L.RIGHT_WRIST: (x + 0.10, foot_y - 0.40),
-        L.LEFT_INDEX: (x - 0.10, foot_y - 0.38), L.RIGHT_INDEX: (x + 0.10, foot_y - 0.38),
-        L.LEFT_HIP: (x - 0.06, foot_y - 0.36), L.RIGHT_HIP: (x + 0.06, foot_y - 0.36),
-        L.LEFT_KNEE: (x - 0.06, foot_y - 0.18), L.RIGHT_KNEE: (x + 0.06, foot_y - 0.18),
-        L.LEFT_ANKLE: (x - 0.06, foot_y - 0.02), L.RIGHT_ANKLE: (x + 0.06, foot_y - 0.02),
-        L.LEFT_HEEL: (x - 0.06, foot_y - 0.01), L.RIGHT_HEEL: (x + 0.06, foot_y - 0.01),
-        L.LEFT_FOOT_INDEX: (x - 0.06, foot_y), L.RIGHT_FOOT_INDEX: (x + 0.06, foot_y),
+        L.LEFT_EAR: (ux - 0.03, foot_y - 0.72), L.RIGHT_EAR: (ux + 0.03, foot_y - 0.72),
+        L.LEFT_SHOULDER: (ux - 0.08, foot_y - 0.62), L.RIGHT_SHOULDER: (ux + 0.08, foot_y - 0.62),
+        L.LEFT_ELBOW: (ux - 0.10, foot_y - 0.50), L.RIGHT_ELBOW: (ux + 0.10, foot_y - 0.50),
+        L.LEFT_WRIST: (ux - 0.10, foot_y - 0.40), L.RIGHT_WRIST: (ux + 0.10, foot_y - 0.40),
+        L.LEFT_INDEX: (ux - 0.10, foot_y - 0.38), L.RIGHT_INDEX: (ux + 0.10, foot_y - 0.38),
+        L.LEFT_HIP: (hl, foot_y - 0.36), L.RIGHT_HIP: (hr, foot_y - 0.36),
+        L.LEFT_KNEE: (kl, foot_y - 0.18), L.RIGHT_KNEE: (kr, foot_y - 0.18),
+        L.LEFT_ANKLE: (fxl, foot_y - 0.02), L.RIGHT_ANKLE: (fxr, foot_y - 0.02),
+        L.LEFT_HEEL: (fxl, foot_y - 0.01), L.RIGHT_HEEL: (fxr, foot_y - 0.01),
+        L.LEFT_FOOT_INDEX: (fxl, foot_y), L.RIGHT_FOOT_INDEX: (fxr, foot_y),
     }
     for i, (px, py) in pts.items():
         lm[i, :2] = (px, py)
@@ -195,9 +202,11 @@ subprocess.run(
      "-i", "testsrc=size=360x640:rate=10:duration=4", "-pix_fmt", "yuv420p", src],
     check=True, capture_output=True,
 )
-# 10 standing, 20 climbing (drifting right -> imbalance), 10 down
+# 10 standing (centered), 20 climbing with feet planted while the upper body
+# leans progressively right (COG drifts off the base -> green -> yellow -> red),
+# then 10 back down.
 poses = ([pose(0.9)] * 10
-         + [pose(0.5, x=0.5 + 0.01 * i) for i in range(20)]
+         + [pose(0.5, dx=0.30 * i / 19) for i in range(20)]
          + [pose(0.9)] * 10)
 run(src, data, Params(), pose_provider=FakePoseProvider(poses), fps=10)
 os.remove(src)
