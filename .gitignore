@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+dist/
+
+# analysis outputs / media
+out/
+*.mov
+*.mp4
+!docs/**/*.mp4
+
+# OS
+.DS_Store
