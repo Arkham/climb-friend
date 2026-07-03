@@ -69,10 +69,7 @@ export function drawOverlay(
     ctx.strokeStyle = "#000000"; ctx.lineWidth = 2; ctx.stroke();
   }
 
-  // border + badge
-  const bw = Math.max(6, W * 0.012);
-  ctx.strokeStyle = color; ctx.lineWidth = bw;
-  ctx.strokeRect(bw / 2, bw / 2, W - bw, H - bw);
+  // balance label (top-left); the balance color lives on the COG + gravity line
   const label = stateKey.toUpperCase()
     + (f.balance.offset != null ? `  off=${f.balance.offset.toFixed(2)}` : "");
   ctx.fillStyle = color;

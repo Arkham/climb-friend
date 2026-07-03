@@ -44,16 +44,26 @@ describe("drawOverlay", () => {
     expect(b).toBeGreaterThan(230);
   });
 
-  test("border reflects the balance color (green)", () => {
+  test("gravity line reflects the balance color (green)", () => {
     const c = createCanvas(200, 200);
     const ctx = c.getContext("2d") as any;
     drawOverlay(ctx, greenFrame(), { width: 200, height: 200 }, OPTS);
-    const [r, g, b] = px(ctx, 3, 3);
+    // gravity line runs down from the COG (100,100); sample below the white dot
+    const [r, g, b] = px(ctx, 100, 145);
     expect(g).toBeGreaterThan(r);
     expect(g).toBeGreaterThan(b);
   });
 
-  test("no_pose frame draws only the border (no crash, no COG)", () => {
+  test("no border is drawn around the frame edges", () => {
+    const c = createCanvas(200, 200);
+    const ctx = c.getContext("2d") as any;
+    drawOverlay(ctx, greenFrame(), { width: 200, height: 200 }, OPTS);
+    // the extreme corners stay transparent (no full-image frame)
+    expect(px(ctx, 1, 199).reduce((a, b) => a + b, 0)).toBe(0);
+    expect(px(ctx, 199, 199).reduce((a, b) => a + b, 0)).toBe(0);
+  });
+
+  test("no_pose frame draws nothing at the center (no crash, no COG)", () => {
     const c = createCanvas(200, 200);
     const ctx = c.getContext("2d") as any;
     const f = greenFrame();
