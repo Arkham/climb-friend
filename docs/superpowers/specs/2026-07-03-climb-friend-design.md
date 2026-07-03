@@ -130,10 +130,25 @@ stage is an independently testable unit with a clear input → output.
    points), each with a visibility score. Landmarks are in normalized image
    coordinates (0–1), so the math is resolution-independent.
 3. **Center of gravity.** Compute COG as the mass-weighted average of body
-   segments using standard anthropometric data (Dempster segment mass fractions
-   and each segment's center-of-mass position along its length). Head+trunk
-   dominate; hands/feet barely move it. Output: one COG point per frame in
+   segments using standard anthropometric data (Dempster/Winter segment mass
+   fractions and each segment's center-of-mass position along its length). The
+   landmark-to-segment mapping below is **fixed** so the calculation is
+   deterministic across implementations. Output: one COG point per frame in
    normalized coordinates. (2D: the z/depth axis is ignored for v1.)
+
+   | Segment (×2 = per side) | Proximal → distal landmark | Mass frac. | COM (from proximal) |
+   |---|---|---|---|
+   | Head | midpoint(left_ear 7, right_ear 8) — point mass | 0.081 | — |
+   | Trunk | midpoint(shoulders 11,12) → midpoint(hips 23,24) | 0.497 | 0.50 |
+   | Upper arm ×2 | shoulder (11/12) → elbow (13/14) | 0.028 | 0.436 |
+   | Forearm ×2 | elbow (13/14) → wrist (15/16) | 0.016 | 0.430 |
+   | Hand ×2 | wrist (15/16) → index (19/20) | 0.006 | 0.506 |
+   | Thigh ×2 | hip (23/24) → knee (25/26) | 0.100 | 0.433 |
+   | Shank ×2 | knee (25/26) → ankle (27/28) | 0.0465 | 0.433 |
+   | Foot ×2 | heel (29/30) → foot_index (31/32) | 0.0145 | 0.50 |
+
+   Fractions sum to 1.0. Numbers are the checked-in constants; a future model
+   swap must supply its own equivalent table.
 4. **Climb-window detection (floor-based).** Estimate the floor line as the
    stable resting foot/ankle height during the still, low-motion frames at the
    start (in image coordinates, y grows downward, so the floor is near the
@@ -158,9 +173,12 @@ stage is an independently testable unit with a clear input → output.
    collapsed, the same offset reads as more severe — the desired coaching
    signal.
 7. **Smoothing & confidence.** Landmarks, COG, and the balance number get light
-   temporal smoothing (a One-Euro-style filter) so the dot and colors do not
-   jitter. Frames with poor pose visibility are marked low-confidence and shown
-   neutral.
+   temporal smoothing (a One-Euro filter, params in `params.smoothing`) so the
+   dot and colors do not jitter. **`analysis.json` stores the smoothed values**
+   — the renderer therefore stays a pure, stateless function of a single frame's
+   data (critical for the shared viewer/export renderer). Raw landmarks are not
+   persisted. Frames with poor pose visibility are marked low-confidence and
+   shown neutral.
 
 ## 5. Shared data contract (`analysis.json`)
 
@@ -172,10 +190,13 @@ export scale by the video's width/height.
   "version": 1,
   "video": { "path": "video.mp4", "width": 1080, "height": 1920,
              "fps": 30, "frame_count": 900, "duration_s": 30 },
-  "params": {                        // knobs used, for reproducibility
+  "params": {                        // every knob used, for reproducibility
     "pose_model": "mediapipe_pose_heavy",
-    "contact_speed_threshold": 0.02,
-    "balance_thresholds": { "yellow": 0.15, "red": 0.35 }
+    "contact_speed_threshold": 0.02,   // body-scale units per second
+    "contact_hysteresis_s": 0.15,
+    "balance_thresholds": { "yellow": 0.15, "red": 0.35 },
+    "floor": { "margin": 0.05, "min_climb_s": 1.0, "hysteresis_s": 0.3 },
+    "smoothing": { "min_cutoff": 1.0, "beta": 0.007, "d_cutoff": 1.0 }
   },
   "floor": { "y": 0.91, "auto": true },          // detected floor line
   "climb_window": { "start_t": 3.4, "end_t": 27.1, "auto": true },
@@ -199,11 +220,21 @@ export scale by the video's width/height.
 ```
 
 Notes:
-- A frame with no detected pose is marked (e.g. `confidence: 0`, `cog: null`,
-  `balance: { state: "no_pose" }`); the viewer/export skip drawing balance.
+**Definitive per-frame rules (schema-validated, no ambiguity):**
+- `no_pose` frame: `landmarks: []`, `contacts: null`, `cog: null`,
+  `base_of_support: null`, `balance: { "state": "no_pose", "offset": null }`.
+- `low_confidence` frame: `landmarks`/`cog` are still populated (best estimate),
+  `balance: { "state": "low_confidence", "offset": null }`.
+- `dynamic` frame (both feet in transit, `base_of_support.kind: "none"`):
+  `offset: null`.
+- `idle` frame (outside `climb_window`): `active: false`,
+  `balance: { "state": "idle", "offset": null }`. Pose/COG may still be present.
+- `offset` is a real number **only** for `green` / `yellow` / `red` frames.
+  Because the threshold sliders re-color from `offset`, they only ever affect
+  those frames; `null`-offset states are never re-colored (correct behavior).
 - `floor.y` is the detected floor line (normalized); `climb_window` is the
-  suggested active span; each frame carries an `active` flag. Frames outside the
-  window are `active: false` (`balance.state: "idle"`) and excluded from stats.
+  suggested active span; each frame carries an `active` flag. Idle frames are
+  excluded from stats.
 - `base_of_support.kind` is one of `two_feet` | `one_foot` | `none`.
 - `balance.state` is one of `green` | `yellow` | `red` | `dynamic` (no base) |
   `idle` (outside climb window) | `no_pose` | `low_confidence`.
@@ -236,13 +267,20 @@ Notes:
   stored `offset` (no re-analysis).
 
 ### Export
-- An "Export annotated video" button drives the exact same canvas renderer,
-  stepping through frames, drawing the overlay, and encoding to a file
-  (WebCodecs → mp4 with the original audio; documented fallback to
-  `MediaRecorder` → webm if mp4 muxing is troublesome).
+- An "Export annotated video" button drives the exact same (stateless) canvas
+  renderer, stepping through frames, drawing the overlay onto an
+  **`OffscreenCanvas` inside a Web Worker**, and encoding with WebCodecs
+  `VideoEncoder`. Running off the main thread keeps the UI/progress bar
+  responsive during export. Muxed to mp4 with a small muxer library
+  (e.g. `mp4-muxer`).
+- **Audio (v1 decision):** the primary WebCodecs path exports **video-only**
+  (audio deferred), because reliable in-browser audio demux/mux is
+  disproportionate work for a coaching tool with no meaningful audio. The
+  **fallback** path (`MediaRecorder` on a `captureStream`, → webm) *does* carry
+  audio but encodes in **real time** (a 30s clip takes ~30s) and is only used if
+  WebCodecs/mp4 is unavailable. A clear message is shown if both fail.
 - Export shares the renderer with the viewer; we never add a second (Python)
-  drawing path. Known risk: browser encoding — mitigated by the webm fallback
-  and a clear error if both paths fail.
+  drawing path.
 
 ## 7. Error handling & edge cases
 
@@ -281,12 +319,16 @@ The analysis/presentation split exists partly to make this testable.
 - **Golden-fixture test:** one or two tiny checked-in clips → run `analyze` →
   assert the output matches a saved snapshot within tolerance. Catches pipeline
   regressions.
-- **Renderer tests (JS):** the overlay renderer is a pure function of
-  `(frameData, canvas)`; test the offset→color mapping directly plus a canvas
-  pixel-snapshot for a known frame. This guarantees viewer and export stay
-  identical.
-- **Export smoke test:** a known `analysis.json` + tiny video produces a file of
-  the expected duration/frame count with audio present.
+- **Renderer tests (JS):** the overlay renderer is a pure, stateless function of
+  `(frameData, ctx)`. Unit-test the offset→color mapping and marker geometry
+  directly in **vitest**. For pixel-level regression, render the same draw
+  module to a Cairo-backed **`node-canvas`** context (the 2D API matches
+  `OffscreenCanvas`) and snapshot the buffer — no headless browser needed for
+  this layer. This guarantees viewer and export stay identical.
+- **Export smoke test:** a **Playwright** headless-Chromium test drives the real
+  WebCodecs/Worker path on a known `analysis.json` + tiny video and asserts the
+  output file has the expected duration/frame count. (This is the only test that
+  needs a real browser.)
 - **Manual acceptance:** run on a few real clips against the §2 "done" criteria.
 
 ## 9. Open questions / future work
@@ -298,3 +340,4 @@ The analysis/presentation split exists partly to make this testable.
 - Hold detection to attribute limbs to specific holds.
 - Multi-angle or multi-person support.
 - Compacting `analysis.json` (e.g. columnar/binary) for very long clips.
+- Carrying the original audio into the mp4 export (video-only in v1).
