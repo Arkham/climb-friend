@@ -36,10 +36,13 @@
 
       <div class="card">
         <h3>Trim · climb window</h3>
-        <div class="field"><span>Start</span><span class="val" id="startlbl"></span></div>
-        <input id="trimstart" type="range" min="0" max="1000" value="0" />
-        <div class="field"><span>End</span><span class="val" id="endlbl"></span></div>
-        <input id="trimend" type="range" min="0" max="1000" value="1000" />
+        <div class="field"><span>Window</span><span class="val"><span id="startlbl"></span> – <span id="endlbl"></span></span></div>
+        <div class="dual">
+          <div class="dual-track"></div>
+          <div class="dual-fill" id="trimfill"></div>
+          <input id="trimstart" type="range" min="0" max="1000" value="0" />
+          <input id="trimend" type="range" min="0" max="1000" value="1000" />
+        </div>
       </div>
 
       <div class="card">

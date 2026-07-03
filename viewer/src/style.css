@@ -125,6 +125,21 @@ input[type="range"]::-moz-range-thumb {
 }
 #scrub { margin: 0; flex: 1; }
 
+/* ---- dual-handle range (climb window) ---- */
+.dual { position: relative; height: 20px; margin: 12px 0 2px; }
+.dual-track, .dual-fill {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  height: 4px; border-radius: 999px; pointer-events: none;
+}
+.dual-track { left: 0; right: 0; background: #2a3140; }
+.dual-fill { background: var(--accent); }
+.dual input[type="range"] {
+  position: absolute; left: 0; top: 0; width: 100%; height: 20px;
+  margin: 0; background: none; pointer-events: none;
+}
+.dual input[type="range"]::-webkit-slider-thumb { pointer-events: auto; position: relative; z-index: 3; }
+.dual input[type="range"]::-moz-range-thumb { pointer-events: auto; }
+
 /* ---- checkboxes ---- */
 .check {
   display: flex; align-items: center; justify-content: space-between;

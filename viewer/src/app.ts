@@ -88,10 +88,22 @@ async function main() {
     $("endlbl").textContent = `${win.end_t.toFixed(1)}s`;
     $("ylbl").textContent = thresholds.yellow.toFixed(2);
     $("rlbl").textContent = thresholds.red.toFixed(2);
+    const lo = (win.start_t / dur) * 100;
+    const hi = (win.end_t / dur) * 100;
+    ($("trimfill") as HTMLElement).style.left = `${lo}%`;
+    ($("trimfill") as HTMLElement).style.width = `${Math.max(0, hi - lo)}%`;
     drawTimeline(); drawStats();
   }
-  trimStart.oninput = () => { win.start_t = Math.min((Number(trimStart.value) / 1000) * dur, win.end_t); refreshAll(); };
-  trimEnd.oninput = () => { win.end_t = Math.max((Number(trimEnd.value) / 1000) * dur, win.start_t); refreshAll(); };
+  trimStart.oninput = () => {
+    win.start_t = Math.min((Number(trimStart.value) / 1000) * dur, win.end_t);
+    trimStart.value = String((win.start_t / dur) * 1000);
+    refreshAll();
+  };
+  trimEnd.oninput = () => {
+    win.end_t = Math.max((Number(trimEnd.value) / 1000) * dur, win.start_t);
+    trimEnd.value = String((win.end_t / dur) * 1000);
+    refreshAll();
+  };
   ($("ythr") as HTMLInputElement).oninput = (e) => { thresholds.yellow = Number((e.target as HTMLInputElement).value) / 100; refreshAll(); };
   ($("rthr") as HTMLInputElement).oninput = (e) => { thresholds.red = Number((e.target as HTMLInputElement).value) / 100; refreshAll(); };
 
