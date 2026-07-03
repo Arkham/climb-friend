@@ -205,7 +205,7 @@ export scale by the video's width/height.
   "climb_window": { "start_t": 3.4, "end_t": 27.1, "auto": true },
   "frames": [
     {
-      "i": 0, "t": 0.0, "confidence": 0.94, "active": false,
+      "i": 150, "t": 5.0, "confidence": 0.94, "active": true,   // mid-climb
       "landmarks": [ { "name": "left_shoulder", "x": 0.51, "y": 0.32, "v": 0.98 } /* …33 */ ],
       "cog": { "x": 0.50, "y": 0.55 },
       "contacts": {
