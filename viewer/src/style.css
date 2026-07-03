@@ -71,9 +71,6 @@ body {
 
 /* ---- sidebar ---- */
 #side { width: 320px; display: flex; flex-direction: column; gap: 14px; }
-.brand { display: flex; align-items: baseline; gap: 9px; padding: 2px 2px 4px; }
-.brand b { font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-.brand span { color: var(--faint); font-size: 12px; }
 
 .card {
   background: linear-gradient(180deg, var(--panel), #12151b);
