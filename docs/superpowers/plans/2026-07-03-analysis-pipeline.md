@@ -339,6 +339,7 @@ git commit -m "feat: add MediaPipe landmark index constants"
 ```python
 # tests/test_body_scale.py
 import numpy as np
+import pytest
 from climb_friend import landmarks as L
 from climb_friend.body_scale import torso_length
 
@@ -353,7 +354,7 @@ def test_vertical_torso_length():
     lm[L.RIGHT_SHOULDER, :2] = (0.6, 0.2)  # shoulders mid = (0.5, 0.2)
     lm[L.LEFT_HIP, :2] = (0.45, 0.6)
     lm[L.RIGHT_HIP, :2] = (0.55, 0.6)       # hips mid = (0.5, 0.6)
-    assert torso_length(lm) == 0.4
+    assert torso_length(lm) == pytest.approx(0.4)
 
 
 def test_zero_when_collapsed():
@@ -709,8 +710,6 @@ git commit -m "feat: add motion-based contact detection"
 
 ## Task 7: Floor detection + climb-window segmentation
 
-**Depends on:** Task 1
-
 **Files:**
 - Create: `src/climb_friend/floor_window.py`
 - Test: `tests/test_floor_window.py`
@@ -774,8 +773,6 @@ and a foot is 'off the floor' when its y is below `floor_y - margin`.
 
 import numpy as np
 
-from .util import debounce
-
 
 def detect_floor(foot_ys: list[float | None], percentile: float = 95.0) -> float | None:
     """Estimate the floor y as a high percentile of observed foot heights."""
@@ -799,15 +796,30 @@ def detect_climb_window(
     """
     n = len(left_ys)
     threshold = floor_y - margin
-    active = []
-    for i in range(n):
-        ly, ry = left_ys[i], right_ys[i]
-        active.append(ly is not None and ry is not None and ly < threshold and ry < threshold)
-    active = debounce(active, round(min_climb_s * fps))
-    idx = [i for i, a in enumerate(active) if a]
-    if not idx:
+    active = [
+        left_ys[i] is not None and right_ys[i] is not None
+        and left_ys[i] < threshold and right_ys[i] < threshold
+        for i in range(n)
+    ]
+    # Keep only contiguous off-floor runs at least `min_climb_s` long (rejects
+    # fidgets); the window spans from the first to the last kept run. Using run
+    # lengths rather than a debounce keeps the run's exact frame boundaries.
+    min_frames = max(1, round(min_climb_s * fps))
+    runs: list[tuple[int, int]] = []
+    i = 0
+    while i < n:
+        if not active[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and active[j]:
+            j += 1
+        if (j - i) >= min_frames:
+            runs.append((i, j - 1))
+        i = j
+    if not runs:
         return None
-    return idx[0], idx[-1]
+    return runs[0][0], runs[-1][1]
 ```
 
 - [ ] Step 4: Run test to verify it passes
@@ -1229,10 +1241,12 @@ def _standing_pose(foot_y: float, cog_x_shift: float = 0.0) -> np.ndarray:
 
 
 def _synthetic_climb():
-    # 10 frames standing (feet at 0.9), 20 climbing (feet at 0.5), 10 back down
-    frames = [_standing_pose(0.9) for _ in range(10)]
-    frames += [_standing_pose(0.5) for _ in range(20)]
-    frames += [_standing_pose(0.9) for _ in range(10)]
+    # 30 frames standing (feet at 0.9), 60 climbing (feet at 0.5), 30 back down.
+    # The climb (60 frames @ 30fps = 2s) exceeds the default min_climb_s of 1.0s,
+    # and the long stationary runs let the smoothing settle and feet read planted.
+    frames = [_standing_pose(0.9) for _ in range(30)]
+    frames += [_standing_pose(0.5) for _ in range(60)]
+    frames += [_standing_pose(0.9) for _ in range(30)]
     return frames
 
 
@@ -1240,7 +1254,7 @@ def test_returns_valid_analysis():
     frames = _synthetic_climb()
     a = analyze(frames, fps=30.0, width=1080, height=1920, params=Params())
     assert isinstance(a, Analysis)
-    assert len(a.frames) == 40
+    assert len(a.frames) == 120
     # schema roundtrip proves it is contract-valid
     Analysis.model_validate_json(a.model_dump_json())
 
@@ -1251,39 +1265,41 @@ def test_climb_window_excludes_standing():
     # standing frames are idle, climbing frames are active
     assert a.frames[0].balance.state == "idle"
     assert a.frames[0].active is False
-    assert a.frames[20].active is True
+    assert a.frames[60].active is True
     assert a.frames[-1].active is False
 
 
 def test_no_pose_frames_are_marked():
     frames = _synthetic_climb()
-    frames[15] = None
+    frames[45] = None
     a = analyze(frames, fps=30.0, width=1080, height=1920, params=Params())
-    assert a.frames[15].balance.state == "no_pose"
-    assert a.frames[15].cog is None
-    assert a.frames[15].contacts is None
+    assert a.frames[45].balance.state == "no_pose"
+    assert a.frames[45].cog is None
+    assert a.frames[45].contacts is None
 
 
 def test_balanced_climb_reads_green():
     # centered COG over both planted feet during the climb
     frames = _synthetic_climb()
     a = analyze(frames, fps=30.0, width=1080, height=1920, params=Params())
-    mid = a.frames[20]
+    mid = a.frames[60]
     assert mid.active is True
-    assert mid.balance.state in ("green", "yellow")  # centered -> not red
+    assert mid.balance.state == "green"  # COG centered over both planted feet
     assert mid.balance.offset is not None
 ```
 
 - [ ] Step 2: Run test to verify it fails
 
 Run: `uv run pytest -q tests/test_pipeline_analyze.py`
-Expected: FAIL — `ImportError: cannot import name 'analyze'`
+Expected: FAIL — `ModuleNotFoundError: climb_friend.pipeline`
 
 - [ ] Step 3: Write minimal implementation
 
 ```python
 # src/climb_friend/pipeline.py
 """Pure analysis core: per-frame landmarks -> validated Analysis."""
+
+import os
 
 import numpy as np
 
@@ -1352,19 +1368,22 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
     cogs = [center_of_gravity(fr) if fr is not None else None for fr in smoothed]
     confidences = [_confidence(fr) for fr in frames]
 
-    # contact points per limb, and planted flags
-    contact_pts = {k: [_point(fr, idx) for fr in smoothed] for k, idx in _CONTACT_IDX.items()}
+    # Displayed contact coords come from smoothed landmarks; planted detection
+    # and the floor/window run on RAW positions, so genuine stillness reads as
+    # zero motion (no smoothing lag delaying the climb-window edges).
+    sm_pts = {k: [_point(fr, idx) for fr in smoothed] for k, idx in _CONTACT_IDX.items()}
+    raw_pts = {k: [_point(fr, idx) for fr in frames] for k, idx in _CONTACT_IDX.items()}
     planted = {
         k: detect_planted(
-            contact_pts[k], body_scales, fps,
+            raw_pts[k], body_scales, fps,
             params.contact_speed_threshold, params.contact_hysteresis_s,
         )
         for k in _CONTACT_IDX
     }
 
-    # floor + climb window from foot heights
-    lf_y = [p[1] if p else None for p in contact_pts["left_foot"]]
-    rf_y = [p[1] if p else None for p in contact_pts["right_foot"]]
+    # floor + climb window from RAW foot heights
+    lf_y = [p[1] if p else None for p in raw_pts["left_foot"]]
+    rf_y = [p[1] if p else None for p in raw_pts["right_foot"]]
     floor_y = detect_floor(lf_y + rf_y, percentile=95.0)
     valid_scales = [s for s in body_scales if s]
     median_scale = float(np.median(valid_scales)) if valid_scales else 0.0
@@ -1386,7 +1405,7 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         if smoothed[i] is None or confidences[i] < params.confidence_threshold or not active:
             continue
         base = base_of_support(
-            contact_pts["left_foot"][i], contact_pts["right_foot"][i],
+            sm_pts["left_foot"][i], sm_pts["right_foot"][i],
             planted["left_foot"][i], planted["right_foot"][i],
         )
         base_cache[i] = base
@@ -1424,8 +1443,8 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         lms = [Landmark(name=L.NAMES[j], x=float(fr[j, 0]), y=float(fr[j, 1]),
                         v=float(frames[i][j, 2])) for j in range(33)]
         contacts = Contacts(**{
-            k: Contact(planted=planted[k][i], x=contact_pts[k][i][0],
-                       y=contact_pts[k][i][1])
+            k: Contact(planted=planted[k][i], x=sm_pts[k][i][0],
+                       y=sm_pts[k][i][1])
             for k in _CONTACT_IDX
         })
         cog = Point(x=cogs[i][0], y=cogs[i][1])
@@ -1443,7 +1462,10 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
             balance = Balance(state="dynamic")
         else:
             off = smooth_offset[i]
-            balance = Balance(state=classify(off, y_thr, r_thr), offset=off)
+            if off is None:  # base present but body_scale was 0 -> not scorable
+                balance = Balance(state="low_confidence")
+            else:
+                balance = Balance(state=classify(off, y_thr, r_thr), offset=off)
 
         out_frames.append(Frame(
             i=i, t=t, confidence=confidences[i], active=active, landmarks=lms,
@@ -1821,7 +1843,8 @@ def test_run_writes_valid_outputs(tmp_path):
     out = tmp_path / "out"
     _make_clip(src, frames=20)
     poses = [_pose(0.9)] * 5 + [_pose(0.5)] * 10 + [_pose(0.9)] * 5
-    run(str(src), str(out), Params(), pose_provider=FakePoseProvider(poses))
+    # fps=10 matches the clip's rate so decoded frame count aligns with poses
+    run(str(src), str(out), Params(), pose_provider=FakePoseProvider(poses), fps=10)
 
     assert (out / "video.mp4").exists()
     data = json.loads((out / "analysis.json").read_text())
@@ -1846,11 +1869,10 @@ Expected: FAIL — `ImportError: cannot import name 'run'`
 
 - [ ] Step 3: Add `run()` to `pipeline.py`
 
-Append to `src/climb_friend/pipeline.py`:
+Append to `src/climb_friend/pipeline.py` (note: `os` is already imported at the
+top of the module from Task 11 — do NOT add another `import os` here, or ruff
+will flag E402):
 ```python
-import os
-
-
 def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30.0):
     """Full pipeline: transcode -> pose per frame -> analyze -> write outputs.
 
@@ -1993,5 +2015,5 @@ git commit -m "chore: ruff format/lint pass"
 
 ## Task dependency order
 
-0 → (1, 2, 5, 8, 9 independent) → 3, 4 (need 2) → 6 (needs 1) → 7 (needs 1) →
+0 → (1, 2, 5, 7, 8, 9 independent) → 3, 4 (need 2) → 6 (needs 1) →
 10 → 11 (needs 2-10) → 12, 13 (independent adapters) → 14 (needs 11-13) → 15.
