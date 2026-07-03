@@ -19,7 +19,7 @@ each frame + overlay to a canvas, and captures it with `MediaRecorder` → webm.
 Python `view` subcommand serves the built viewer + the analysis folder and opens
 the browser.
 
-Tech Stack: TypeScript, Vite, vitest (unit), `canvas` npm (node-canvas, renderer
+Tech Stack: TypeScript, Vite, vitest (unit), `@napi-rs/canvas` (skia, renderer
 pixel snapshots), Playwright (e2e/export smoke), Python stdlib http.server (the
 `view` command). No framework — plain DOM.
 
@@ -229,8 +229,9 @@ Run:
 ```
 cd viewer && pnpm install
 ```
-Expected: installs cleanly (node-canvas may build native bits; if it fails, STOP
-and report BLOCKED with the error).
+Expected: installs cleanly. `@napi-rs/canvas` ships a prebuilt Node-24 binary (no
+native build). Verify: `node -e "require('@napi-rs/canvas').createCanvas(4,4)"`
+exits 0.
 
 - [ ] Step 7: Add viewer build artifacts + fixture to `.gitignore` (repo root)
 
@@ -718,7 +719,7 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add 
 **Files:** create `viewer/src/renderer.ts`, `viewer/test/renderer.test.ts`
 
 The renderer is a pure, stateless function of `(ctx, frame, dims, opts)`. It is
-used by BOTH the live viewer and export. The test renders to a node-canvas
+used by BOTH the live viewer and export. The test renders to a `@napi-rs/canvas`
 context and asserts specific pixels, guaranteeing identical output everywhere.
 
 - [ ] Step 1: Write the failing test
@@ -1488,7 +1489,7 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "chore: lint pass f
   slider re-color, fixed non-scored colors); `frameIndexAtTime` (nearest + clamp);
   timeline `computeStats` (percentages, threshold re-bucketing, longest imbalance,
   base collapses) + `blendColor`/`gradientStops`/`gradientCss` (continuous
-  green->yellow->red); `drawOverlay` node-canvas pixel
+  green->yellow->red); `drawOverlay` @napi-rs/canvas pixel
   snapshots (white COG dot, colored border, no-pose safety).
 - **Playwright e2e** (Task 8): the real browser renders the overlay, scrubbing +
   timeline click work, a threshold slider re-colors live, and export yields a

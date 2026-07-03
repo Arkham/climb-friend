@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0d11; color: #e6e6e6;
+  font-family: -apple-system, Helvetica, Arial, sans-serif; }
+#app { display: flex; gap: 18px; padding: 18px; }
+#stage { position: relative; }
+#video { display: block; max-height: 82vh; border-radius: 12px; background: #000; }
+#overlay { position: absolute; inset: 0; pointer-events: none; }
+#side { width: 300px; }
+.card { background: #171a21; border: 1px solid #262b36; border-radius: 12px;
+  padding: 14px 16px; margin-bottom: 14px; }
+.row { display: flex; justify-content: space-between; font-size: 13px; margin: 6px 0; }
+button { background: #2f6df0; color: #fff; border: 0; border-radius: 9px;
+  padding: 10px 14px; font-weight: 600; width: 100%; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+#timeline { height: 26px; border-radius: 6px; overflow: hidden; cursor: pointer;
+  margin-top: 8px; }
+input[type="range"] { width: 100%; }
+#controls { display: flex; align-items: center; gap: 10px; margin-top: 10px; }

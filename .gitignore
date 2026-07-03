@@ -21,3 +21,8 @@ out_*/
 # OS
 .DS_Store
 models/
+viewer/node_modules/
+viewer/dist/
+viewer/public/data/
+viewer/test-results/
+viewer/playwright-report/
