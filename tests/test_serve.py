@@ -31,3 +31,27 @@ def test_serves_data_and_app(tmp_path):
     assert '"version": 1' in got
 
     server.shutdown()
+
+
+def test_supports_range_requests(tmp_path):
+    dist = tmp_path / "dist"
+    data = tmp_path / "data"
+    dist.mkdir()
+    data.mkdir()
+    (dist / "index.html").write_text("x")
+    (data / "video.mp4").write_bytes(b"0123456789")
+
+    server = make_server(str(dist), str(data), port=0)
+    _serve(server)
+    port = server.server_address[1]
+
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{port}/data/video.mp4", headers={"Range": "bytes=2-5"}
+    )
+    resp = urllib.request.urlopen(req)
+    assert resp.status == 206
+    assert resp.headers["Content-Range"] == "bytes 2-5/10"
+    assert resp.headers["Accept-Ranges"] == "bytes"
+    assert resp.read() == b"2345"
+
+    server.shutdown()
