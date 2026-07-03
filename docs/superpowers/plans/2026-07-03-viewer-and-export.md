@@ -54,9 +54,11 @@ for `green|yellow|red`; `null` otherwise.
   `viewer/vitest.config.ts`, `viewer/playwright.config.ts` — tooling.
 - `viewer/index.html` — the page shell.
 - `viewer/src/types.ts` — TS interfaces mirroring `analysis.json`.
-- `viewer/src/colors.ts` — `STATE_COLORS`, `classify()`, `colorForFrame()`.
+- `viewer/src/colors.ts` — `STATE_COLORS`, `classify()`, `colorForFrame()`,
+  `blendColor()`/`overlayColor()` (continuous green→yellow→red gradient).
 - `viewer/src/analysis.ts` — `loadAnalysis()`, `frameIndexAtTime()`, `frameAtTime()`.
-- `viewer/src/timeline.ts` — `computeStats()`, `segments()` (run-length), coaching flags.
+- `viewer/src/timeline.ts` — `computeStats()`, `gradientStops()`/`gradientCss()`
+  (smooth timeline), coaching flags.
 - `viewer/src/renderer.ts` — `drawOverlay()` — the ONE shared renderer.
 - `viewer/src/export.ts` — `exportOverlayVideo()` (MediaRecorder → webm).
 - `viewer/src/app.ts` — DOM wiring (video, canvas, controls, timeline, export).
@@ -310,7 +312,7 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add 
 ```ts
 // viewer/test/colors.test.ts
 import { describe, expect, test } from "vitest";
-import { classify, colorForFrame, STATE_COLORS } from "../src/colors";
+import { blendColor, classify, colorForFrame, overlayColor, STATE_COLORS } from "../src/colors";
 import type { Frame } from "../src/types";
 
 function frame(state: Frame["balance"]["state"], offset: number | null): Frame {
@@ -350,6 +352,28 @@ describe("colorForFrame", () => {
     }
   });
 });
+
+describe("blendColor / overlayColor (continuous gradient)", () => {
+  const T = { yellow: 0.2, red: 0.4 };
+  test("hits the pure stops at 0, yellow, red and clamps beyond", () => {
+    expect(blendColor(0, T)).toBe("rgb(62, 196, 109)"); // green (#3ec46d)
+    expect(blendColor(0.2, T)).toBe("rgb(224, 169, 46)"); // yellow (#e0a92e)
+    expect(blendColor(0.4, T)).toBe("rgb(226, 86, 74)"); // red (#e2564a)
+    expect(blendColor(1.0, T)).toBe("rgb(226, 86, 74)"); // clamp red
+  });
+  test("interpolates smoothly between stops", () => {
+    // halfway green->yellow: each channel strictly between the two stops
+    const c = blendColor(0.1, T);
+    const [r, g, b] = c.match(/\d+/g)!.map(Number);
+    expect(r).toBeGreaterThan(62); expect(r).toBeLessThan(224);
+    expect(g).toBeLessThan(196); expect(g).toBeGreaterThan(169);
+    expect(b).toBeLessThan(109); expect(b).toBeGreaterThan(46);
+  });
+  test("overlayColor blends scored frames, keeps fixed colors otherwise", () => {
+    expect(overlayColor(frame("red", 0.4), T)).toBe("rgb(226, 86, 74)");
+    expect(overlayColor(frame("dynamic", null), T)).toBe(STATE_COLORS.dynamic);
+  });
+});
 ```
 
 - [ ] Step 2: Run to verify it fails
@@ -384,6 +408,34 @@ export function colorForFrame(f: Frame, t: Thresholds): { key: string; css: stri
   const scored = b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
   const key = scored ? classify(b.offset as number, t) : b.state;
   return { key, css: STATE_COLORS[key] ?? "#ffffff" };
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const h = hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+function mix(c1: string, c2: string, t: number): string {
+  const a = hexToRgb(c1); const b = hexToRgb(c2);
+  const ch = (i: number) => Math.round(a[i] + (b[i] - a[i]) * t);
+  return `rgb(${ch(0)}, ${ch(1)}, ${ch(2)})`;
+}
+
+/** Continuous green->yellow->red color for a normalized offset (smooth, no snap).
+ *  Because `offset` is temporally smoothed upstream, the color glides frame to
+ *  frame. Pure function of offset+thresholds, so viewer and export match. */
+export function blendColor(offset: number, t: Thresholds): string {
+  const { green, yellow, red } = STATE_COLORS;
+  if (offset <= t.yellow) return mix(green, yellow, Math.max(0, offset) / t.yellow);
+  if (offset < t.red) return mix(yellow, red, (offset - t.yellow) / (t.red - t.yellow));
+  return mix(red, red, 0);
+}
+
+/** Overlay color: continuous blend for scored frames, fixed color otherwise. */
+export function overlayColor(f: Frame, t: Thresholds): string {
+  const b = f.balance;
+  const scored = b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
+  return scored ? blendColor(b.offset as number, t) : (STATE_COLORS[b.state] ?? "#ffffff");
 }
 ```
 
@@ -488,7 +540,7 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add 
 ```ts
 // viewer/test/timeline.test.ts
 import { describe, expect, test } from "vitest";
-import { computeStats, segments } from "../src/timeline";
+import { computeStats, gradientCss, gradientStops } from "../src/timeline";
 import type { Analysis, BaseKind, Frame } from "../src/types";
 
 function f(i: number, state: Frame["balance"]["state"], offset: number | null,
@@ -544,15 +596,24 @@ describe("computeStats", () => {
   });
 });
 
-describe("segments", () => {
-  test("run-length encodes colors within the window", () => {
+describe("gradientStops / gradientCss", () => {
+  test("one blended color stop per frame in the window", () => {
     const a = analysis([
       f(0, "green", 0.05, true), f(1, "green", 0.05, true), f(2, "red", 0.5, true),
     ]);
-    const segs = segments(a, T, { start_t: 0, end_t: 0.2 });
-    expect(segs.length).toBe(2);
-    expect(segs[0].key).toBe("green");
-    expect(segs[1].key).toBe("red");
+    const stops = gradientStops(a, T, { start_t: 0, end_t: 0.2 });
+    expect(stops.length).toBe(3);
+    expect(stops[0].css).toMatch(/^rgb\(/); // continuous blend, not a bucket name
+    expect(stops[2].css).toMatch(/^rgb\(/);
+  });
+
+  test("builds a left-to-right linear-gradient string", () => {
+    const css = gradientCss([
+      { frac: 0, css: "rgb(1, 2, 3)" }, { frac: 1, css: "rgb(4, 5, 6)" },
+    ]);
+    expect(css).toContain("linear-gradient(to right,");
+    expect(css).toContain("rgb(1, 2, 3) 0.00%");
+    expect(css).toContain("rgb(4, 5, 6) 100.00%");
   });
 });
 ```
@@ -563,11 +624,11 @@ Expected: FAIL — cannot find `../src/timeline`.
 
 - [ ] Step 3: Write `viewer/src/timeline.ts`
 ```ts
-import { colorForFrame } from "./colors";
+import { STATE_COLORS, colorForFrame, overlayColor } from "./colors";
 import type { Analysis, Frame, Thresholds } from "./types";
 
 export interface Window { start_t: number; end_t: number; }
-export interface Segment { start_t: number; end_t: number; key: string; }
+export interface GradientStop { frac: number; css: string; }
 export interface Stats {
   total: number;
   pct: Record<string, number>;
@@ -580,17 +641,23 @@ function inWindow(f: Frame, w: Window): boolean {
   return f.t >= w.start_t && f.t <= w.end_t;
 }
 
-export function segments(a: Analysis, t: Thresholds, w: Window): Segment[] {
-  const fps = a.video.fps;
-  const out: Segment[] = [];
-  for (const f of a.frames) {
-    if (!inWindow(f, w)) continue;
-    const key = f.active ? colorForFrame(f, t).key : "idle";
-    const last = out[out.length - 1];
-    if (last && last.key === key) last.end_t = f.t + 1 / fps;
-    else out.push({ start_t: f.t, end_t: f.t + 1 / fps, key });
-  }
-  return out;
+/** Per-frame colors across the window, for a smooth timeline gradient. Active
+ *  frames use the continuous offset->color blend; inactive frames are gray. */
+export function gradientStops(a: Analysis, t: Thresholds, w: Window): GradientStop[] {
+  const span = w.end_t - w.start_t || 1;
+  return a.frames
+    .filter((f) => inWindow(f, w))
+    .map((f) => ({
+      frac: Math.max(0, Math.min(1, (f.t - w.start_t) / span)),
+      css: f.active ? overlayColor(f, t) : STATE_COLORS.idle,
+    }));
+}
+
+/** Build a CSS linear-gradient string from stops (smooth left-to-right). */
+export function gradientCss(stops: GradientStop[]): string {
+  if (!stops.length) return STATE_COLORS.idle;
+  const parts = stops.map((s) => `${s.css} ${(s.frac * 100).toFixed(2)}%`);
+  return `linear-gradient(to right, ${parts.join(", ")})`;
 }
 
 export function computeStats(a: Analysis, t: Thresholds, w: Window): Stats {
@@ -733,7 +800,7 @@ Expected: FAIL — cannot find `../src/renderer`.
 
 - [ ] Step 3: Write `viewer/src/renderer.ts`
 ```ts
-import { colorForFrame } from "./colors";
+import { colorForFrame, overlayColor } from "./colors";
 import type { Frame, Thresholds } from "./types";
 
 export interface Dims { width: number; height: number; }
@@ -760,7 +827,10 @@ export function drawOverlay(
   opts: RenderOpts,
 ): void {
   const { width: W, height: H } = dims;
-  const color = colorForFrame(f, opts.thresholds).css;
+  // Continuous green->yellow->red color (smooth), plus the discrete state key
+  // for the badge label so it stays consistent with the threshold sliders.
+  const color = overlayColor(f, opts.thresholds);
+  const stateKey = colorForFrame(f, opts.thresholds).key;
   const lm = new Map(f.landmarks.map((l) => [l.name, [l.x * W, l.y * H] as [number, number]]));
 
   if (opts.show.skeleton && lm.size) {
@@ -805,7 +875,7 @@ export function drawOverlay(
   const bw = Math.max(6, W * 0.012);
   ctx.strokeStyle = color; ctx.lineWidth = bw;
   ctx.strokeRect(bw / 2, bw / 2, W - bw, H - bw);
-  const label = f.balance.state.toUpperCase()
+  const label = stateKey.toUpperCase()
     + (f.balance.offset != null ? `  off=${f.balance.offset.toFixed(2)}` : "");
   ctx.fillStyle = color;
   ctx.font = `${Math.round(W * 0.035)}px sans-serif`;
@@ -896,10 +966,9 @@ DOM wiring is covered by the Playwright e2e in Task 8 rather than unit tests.
 - [ ] Step 2: Write `viewer/src/app.ts`
 ```ts
 import { frameAtTime, loadAnalysis } from "./analysis";
-import { STATE_COLORS } from "./colors";
 import { exportOverlayVideo } from "./export";
 import { drawOverlay, type RenderOpts } from "./renderer";
-import { computeStats, segments, type Window } from "./timeline";
+import { computeStats, gradientCss, gradientStops, type Window } from "./timeline";
 import type { Analysis, Thresholds } from "./types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -943,16 +1012,9 @@ async function main() {
     video.currentTime = (Number((e.target as HTMLInputElement).value) / 1000) * dur;
   };
 
-  // timeline strip
+  // timeline strip: a smooth green->yellow->red gradient from the per-frame offset
   function drawTimeline() {
-    const el = $("timeline");
-    el.innerHTML = "";
-    for (const s of segments(analysis, thresholds, win)) {
-      const d = document.createElement("div");
-      d.style.flex = String(Math.max(0.0001, s.end_t - s.start_t));
-      d.style.background = STATE_COLORS[s.key] ?? "#000";
-      el.appendChild(d);
-    }
+    $("timeline").style.background = gradientCss(gradientStops(analysis, thresholds, win));
   }
   $("timeline").onclick = (e) => {
     const r = ($("timeline") as HTMLElement).getBoundingClientRect();
@@ -1425,7 +1487,8 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "chore: lint pass f
 - **vitest unit tests** (Tasks 2-5): `classify` + `colorForFrame` (offset→state,
   slider re-color, fixed non-scored colors); `frameIndexAtTime` (nearest + clamp);
   timeline `computeStats` (percentages, threshold re-bucketing, longest imbalance,
-  base collapses) + `segments` run-length; `drawOverlay` node-canvas pixel
+  base collapses) + `blendColor`/`gradientStops`/`gradientCss` (continuous
+  green->yellow->red); `drawOverlay` node-canvas pixel
   snapshots (white COG dot, colored border, no-pose safety).
 - **Playwright e2e** (Task 8): the real browser renders the overlay, scrubbing +
   timeline click work, a threshold slider re-colors live, and export yields a

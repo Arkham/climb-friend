@@ -260,12 +260,17 @@ Notes:
   analysis frame by timestamp and draws the overlay via the shared renderer:
   skeleton, COG dot + dashed gravity line, planted markers (solid green),
   in-transit markers (dashed yellow), base-of-support bar, and a border/badge
-  tinted by balance state.
+  colored by balance. The border/COG color is a **continuous green→yellow→red
+  gradient** interpolated from the (smoothed) `offset` rather than snapping at the
+  thresholds, so the color glides as balance changes; the badge still shows the
+  discrete state label. The color is a pure function of `offset` + thresholds, so
+  the viewer and export stay identical.
 - **Climb-window trim handles:** two draggable handles preset to the
   auto-detected `climb_window`; the balance timeline spans only the climb, and
   idle frames are shown greyed. Adjusting the handles re-scopes stats/timeline
   instantly (client-side; no re-analysis).
-- **Balance timeline strip:** the climb colored green/yellow/red, click to jump.
+- **Balance timeline strip:** the climb as a smooth green→yellow→red gradient
+  (per-frame blended color), click to jump.
 - **Sidebar:** time-in-each-state percentages, coaching flags (e.g. "base
   collapsed while reaching ×4", longest imbalance, low-confidence %), and
   overlay toggles. Stats are computed only over the active climb window.
