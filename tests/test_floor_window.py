@@ -15,22 +15,21 @@ def test_detect_floor_ignores_none():
 def test_climb_window_is_the_off_floor_span():
     left = [0.9] * 10 + [0.4] * 20 + [0.9] * 10
     right = [0.9] * 10 + [0.45] * 20 + [0.9] * 10
-    window = detect_climb_window(left, right, floor_y=0.9, margin=0.1,
-                                 fps=30.0, min_climb_s=0.1)
+    window = detect_climb_window(left, right, floor_y=0.9, margin=0.1, fps=30.0, min_climb_s=0.1)
     assert window == (10, 29)
 
 
 def test_no_window_when_never_off_floor():
     left = [0.9] * 20
     right = [0.9] * 20
-    assert detect_climb_window(left, right, floor_y=0.9, margin=0.1,
-                               fps=30.0, min_climb_s=0.1) is None
+    assert (
+        detect_climb_window(left, right, floor_y=0.9, margin=0.1, fps=30.0, min_climb_s=0.1) is None
+    )
 
 
 def test_mid_route_rest_does_not_end_climb():
     # feet stay off floor throughout (a hang), never returning to 0.9
     left = [0.9] * 5 + [0.4] * 5 + [0.5] * 5 + [0.4] * 5 + [0.9] * 5
     right = list(left)
-    window = detect_climb_window(left, right, floor_y=0.9, margin=0.1,
-                                 fps=30.0, min_climb_s=0.1)
+    window = detect_climb_window(left, right, floor_y=0.9, margin=0.1, fps=30.0, min_climb_s=0.1)
     assert window == (5, 19)

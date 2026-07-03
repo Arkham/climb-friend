@@ -9,9 +9,7 @@ class Params:
     contact_speed_threshold: float = 0.02  # body-scale units / second
     contact_hysteresis_s: float = 0.15
     confidence_threshold: float = 0.6
-    balance_thresholds: dict = field(
-        default_factory=lambda: {"yellow": 0.15, "red": 0.35}
-    )
+    balance_thresholds: dict = field(default_factory=lambda: {"yellow": 0.15, "red": 0.35})
     floor: dict = field(
         default_factory=lambda: {"margin": 0.05, "min_climb_s": 1.0, "hysteresis_s": 0.3}
     )

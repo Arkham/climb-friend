@@ -30,8 +30,10 @@ def detect_climb_window(
     n = len(left_ys)
     threshold = floor_y - margin
     active = [
-        left_ys[i] is not None and right_ys[i] is not None
-        and left_ys[i] < threshold and right_ys[i] < threshold
+        left_ys[i] is not None
+        and right_ys[i] is not None
+        and left_ys[i] < threshold
+        and right_ys[i] < threshold
         for i in range(n)
     ]
     # Keep only contiguous off-floor runs at least `min_climb_s` long (rejects

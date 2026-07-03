@@ -29,4 +29,4 @@ def test_classify_thresholds():
     assert classify(0.10, yellow=0.15, red=0.35) == "green"
     assert classify(0.15, yellow=0.15, red=0.35) == "yellow"  # boundary -> yellow
     assert classify(0.34, yellow=0.15, red=0.35) == "yellow"
-    assert classify(0.35, yellow=0.15, red=0.35) == "red"     # boundary -> red
+    assert classify(0.35, yellow=0.15, red=0.35) == "red"  # boundary -> red

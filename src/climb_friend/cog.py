@@ -16,16 +16,16 @@ HEAD_MASS = 0.081  # point mass at midpoint(left_ear, right_ear)
 # A tuple index -> single landmark; a 2-tuple -> midpoint of two landmarks.
 MASS_TABLE = [
     ((L.LEFT_SHOULDER, L.RIGHT_SHOULDER), (L.LEFT_HIP, L.RIGHT_HIP), 0.497, 0.50),  # trunk
-    (L.LEFT_SHOULDER, L.LEFT_ELBOW, 0.028, 0.436),   # upper arm L
+    (L.LEFT_SHOULDER, L.LEFT_ELBOW, 0.028, 0.436),  # upper arm L
     (L.RIGHT_SHOULDER, L.RIGHT_ELBOW, 0.028, 0.436),  # upper arm R
-    (L.LEFT_ELBOW, L.LEFT_WRIST, 0.016, 0.430),      # forearm L
-    (L.RIGHT_ELBOW, L.RIGHT_WRIST, 0.016, 0.430),    # forearm R
-    (L.LEFT_WRIST, L.LEFT_INDEX, 0.006, 0.506),      # hand L
-    (L.RIGHT_WRIST, L.RIGHT_INDEX, 0.006, 0.506),    # hand R
-    (L.LEFT_HIP, L.LEFT_KNEE, 0.100, 0.433),         # thigh L
-    (L.RIGHT_HIP, L.RIGHT_KNEE, 0.100, 0.433),       # thigh R
-    (L.LEFT_KNEE, L.LEFT_ANKLE, 0.0465, 0.433),      # shank L
-    (L.RIGHT_KNEE, L.RIGHT_ANKLE, 0.0465, 0.433),    # shank R
+    (L.LEFT_ELBOW, L.LEFT_WRIST, 0.016, 0.430),  # forearm L
+    (L.RIGHT_ELBOW, L.RIGHT_WRIST, 0.016, 0.430),  # forearm R
+    (L.LEFT_WRIST, L.LEFT_INDEX, 0.006, 0.506),  # hand L
+    (L.RIGHT_WRIST, L.RIGHT_INDEX, 0.006, 0.506),  # hand R
+    (L.LEFT_HIP, L.LEFT_KNEE, 0.100, 0.433),  # thigh L
+    (L.RIGHT_HIP, L.RIGHT_KNEE, 0.100, 0.433),  # thigh R
+    (L.LEFT_KNEE, L.LEFT_ANKLE, 0.0465, 0.433),  # shank L
+    (L.RIGHT_KNEE, L.RIGHT_ANKLE, 0.0465, 0.433),  # shank R
     (L.LEFT_HEEL, L.LEFT_FOOT_INDEX, 0.0145, 0.50),  # foot L
     (L.RIGHT_HEEL, L.RIGHT_FOOT_INDEX, 0.0145, 0.50),  # foot R
 ]

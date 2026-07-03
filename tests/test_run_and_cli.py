@@ -11,9 +11,7 @@ from climb_friend.pipeline import run
 from climb_friend.pose import FakePoseProvider
 from climb_friend.schema import Analysis
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="ffmpeg not available"
-)
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not available")
 
 
 def _pose(foot_y):
@@ -36,10 +34,19 @@ def _pose(foot_y):
 
 def _make_clip(path, frames=20):
     subprocess.run(
-        ["ffmpeg", "-y", "-f", "lavfi",
-         "-i", f"testsrc=size=320x240:rate=10:duration={frames/10}",
-         "-pix_fmt", "yuv420p", str(path)],
-        check=True, capture_output=True,
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc=size=320x240:rate=10:duration={frames / 10}",
+            "-pix_fmt",
+            "yuv420p",
+            str(path),
+        ],
+        check=True,
+        capture_output=True,
     )
 
 
@@ -53,15 +60,16 @@ def test_run_writes_valid_outputs(tmp_path):
 
     assert (out / "video.mp4").exists()
     data = json.loads((out / "analysis.json").read_text())
-    a = Analysis.model_validate(data)          # contract-valid
+    a = Analysis.model_validate(data)  # contract-valid
     assert a.video.width == 320
-    assert any(f.active for f in a.frames)      # a climb was detected
+    assert any(f.active for f in a.frames)  # a climb was detected
 
 
 def test_cli_runs_end_to_end(tmp_path):
     # The CLI uses MediaPipe by default; here we only assert arg handling errors
     result = subprocess.run(
         ["uv", "run", "climb-friend", "analyze", "/does/not/exist.mp4"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     assert result.returncode != 0

@@ -13,7 +13,7 @@ def test_vertical_torso_length():
     lm[L.LEFT_SHOULDER, :2] = (0.4, 0.2)
     lm[L.RIGHT_SHOULDER, :2] = (0.6, 0.2)  # shoulders mid = (0.5, 0.2)
     lm[L.LEFT_HIP, :2] = (0.45, 0.6)
-    lm[L.RIGHT_HIP, :2] = (0.55, 0.6)       # hips mid = (0.5, 0.6)
+    lm[L.RIGHT_HIP, :2] = (0.55, 0.6)  # hips mid = (0.5, 0.6)
     assert torso_length(lm) == pytest.approx(0.4)
 
 

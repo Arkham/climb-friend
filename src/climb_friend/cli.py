@@ -20,13 +20,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "analyze":
         import os
+
         if not os.path.isfile(args.video):
             print(f"error: input not found: {args.video}", file=sys.stderr)
             return 2
         analysis = run(args.video, args.out, Params(), fps=args.fps)
         active = sum(1 for f in analysis.frames if f.active)
-        print(f"Wrote {args.out}/analysis.json "
-              f"({len(analysis.frames)} frames, {active} in climb window)")
+        print(
+            f"Wrote {args.out}/analysis.json "
+            f"({len(analysis.frames)} frames, {active} in climb window)"
+        )
         return 0
     return 1
 

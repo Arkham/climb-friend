@@ -4,9 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-BalanceState = Literal[
-    "green", "yellow", "red", "dynamic", "idle", "no_pose", "low_confidence"
-]
+BalanceState = Literal["green", "yellow", "red", "dynamic", "idle", "no_pose", "low_confidence"]
 BaseKind = Literal["two_feet", "one_foot", "none"]
 
 

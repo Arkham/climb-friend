@@ -76,8 +76,11 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
     raw_pts = {k: [_point(fr, idx) for fr in frames] for k, idx in _CONTACT_IDX.items()}
     planted = {
         k: detect_planted(
-            raw_pts[k], body_scales, fps,
-            params.contact_speed_threshold, params.contact_hysteresis_s,
+            raw_pts[k],
+            body_scales,
+            fps,
+            params.contact_speed_threshold,
+            params.contact_hysteresis_s,
         )
         for k in _CONTACT_IDX
     }
@@ -91,9 +94,7 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
     margin = params.floor["margin"] * median_scale
     window = None
     if floor_y is not None:
-        window = detect_climb_window(
-            lf_y, rf_y, floor_y, margin, fps, params.floor["min_climb_s"]
-        )
+        window = detect_climb_window(lf_y, rf_y, floor_y, margin, fps, params.floor["min_climb_s"])
     if window is None:  # fallback: whole clip active
         window = (0, max(0, n - 1))
     start_i, end_i = window
@@ -106,8 +107,10 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         if smoothed[i] is None or confidences[i] < params.confidence_threshold or not active:
             continue
         base = base_of_support(
-            sm_pts["left_foot"][i], sm_pts["right_foot"][i],
-            planted["left_foot"][i], planted["right_foot"][i],
+            sm_pts["left_foot"][i],
+            sm_pts["right_foot"][i],
+            planted["left_foot"][i],
+            planted["right_foot"][i],
         )
         base_cache[i] = base
         if base is not None and body_scales[i]:
@@ -134,20 +137,33 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         t = i / fps
 
         if fr is None:
-            out_frames.append(Frame(
-                i=i, t=t, confidence=0.0, active=active, landmarks=[],
-                cog=None, contacts=None, base_of_support=None,
-                balance=Balance(state="no_pose"),
-            ))
+            out_frames.append(
+                Frame(
+                    i=i,
+                    t=t,
+                    confidence=0.0,
+                    active=active,
+                    landmarks=[],
+                    cog=None,
+                    contacts=None,
+                    base_of_support=None,
+                    balance=Balance(state="no_pose"),
+                )
+            )
             continue
 
-        lms = [Landmark(name=L.NAMES[j], x=float(fr[j, 0]), y=float(fr[j, 1]),
-                        v=float(frames[i][j, 2])) for j in range(33)]
-        contacts = Contacts(**{
-            k: Contact(planted=planted[k][i], x=sm_pts[k][i][0],
-                       y=sm_pts[k][i][1])
-            for k in _CONTACT_IDX
-        })
+        lms = [
+            Landmark(
+                name=L.NAMES[j], x=float(fr[j, 0]), y=float(fr[j, 1]), v=float(frames[i][j, 2])
+            )
+            for j in range(33)
+        ]
+        contacts = Contacts(
+            **{
+                k: Contact(planted=planted[k][i], x=sm_pts[k][i][0], y=sm_pts[k][i][1])
+                for k in _CONTACT_IDX
+            }
+        )
         cog = Point(x=cogs[i][0], y=cogs[i][1])
         base = base_cache[i]
         bos = None
@@ -168,15 +184,25 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
             else:
                 balance = Balance(state=classify(off, y_thr, r_thr), offset=off)
 
-        out_frames.append(Frame(
-            i=i, t=t, confidence=confidences[i], active=active, landmarks=lms,
-            cog=cog, contacts=contacts, base_of_support=bos, balance=balance,
-        ))
+        out_frames.append(
+            Frame(
+                i=i,
+                t=t,
+                confidence=confidences[i],
+                active=active,
+                landmarks=lms,
+                cog=cog,
+                contacts=contacts,
+                base_of_support=bos,
+                balance=balance,
+            )
+        )
 
     return Analysis(
         version=1,
-        video=VideoMeta(path="video.mp4", width=width, height=height, fps=fps,
-                        frame_count=n, duration_s=n / fps),
+        video=VideoMeta(
+            path="video.mp4", width=width, height=height, fps=fps, frame_count=n, duration_s=n / fps
+        ),
         params=params.as_dict(),
         floor=FloorInfo(y=floor_y if floor_y is not None else 1.0, auto=True),
         climb_window=ClimbWindow(start_t=start_i / fps, end_t=end_i / fps, auto=True),
@@ -199,11 +225,13 @@ def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30
 
     if pose_provider is None:
         from .pose import MediaPipePoseProvider
+
         pose_provider = MediaPipePoseProvider()
 
     frames = [pose_provider.estimate(frame) for frame in iter_frames(video_out)]
-    analysis = analyze(frames, fps=meta["fps"], width=meta["width"],
-                       height=meta["height"], params=params)
+    analysis = analyze(
+        frames, fps=meta["fps"], width=meta["width"], height=meta["height"], params=params
+    )
 
     with open(os.path.join(out_dir, "analysis.json"), "w") as fh:
         fh.write(analysis.model_dump_json(indent=2))
