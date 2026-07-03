@@ -532,7 +532,7 @@ git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add 
 
 ---
 
-## Task 4: Timeline segments + stats + coaching flags
+## Task 4: Timeline gradient + stats + coaching flags
 
 **Files:** create `viewer/src/timeline.ts`, `viewer/test/timeline.test.ts`
 
@@ -708,7 +708,7 @@ Expected: PASS.
 - [ ] Step 5: Commit
 ```
 git add viewer/src/timeline.ts viewer/test/timeline.test.ts
-git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add timeline segments, stats, coaching flags"
+git -c user.name='pi' -c user.email='pi@localhost' commit -m "feat(viewer): add timeline gradient, stats, coaching flags"
 ```
 
 ---
