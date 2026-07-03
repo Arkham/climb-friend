@@ -1,4 +1,5 @@
 import { frameAtTime, loadAnalysis } from "./analysis";
+import { STATE_COLORS } from "./colors";
 import { exportOverlayVideo } from "./export";
 import { drawOverlay, type RenderOpts } from "./renderer";
 import { computeStats, gradientCss, gradientStops, type Window } from "./timeline";
@@ -35,8 +36,8 @@ async function main() {
   requestAnimationFrame(render);
 
   $("playpause").onclick = () => { if (video.paused) video.play(); else video.pause(); };
-  video.onplay = () => ($("playpause").textContent = "Pause");
-  video.onpause = () => ($("playpause").textContent = "Play");
+  video.onplay = () => ($("playpause").textContent = "⏸");
+  video.onpause = () => ($("playpause").textContent = "▶");
 
   ($("scrub") as HTMLInputElement).oninput = (e) => {
     video.currentTime = (Number((e.target as HTMLInputElement).value) / 1000) * dur;
@@ -53,16 +54,29 @@ async function main() {
 
   function drawStats() {
     const s = computeStats(analysis, thresholds, win);
-    const row = (label: string, val: string) => `<div class="row"><span>${label}</span><span>${val}</span></div>`;
+    const g = s.pct.green ?? 0;
+    const y = s.pct.yellow ?? 0;
+    const r = s.pct.red ?? 0;
+    const d = s.pct.dynamic ?? 0;
+    const seg = (w: number, c: string) => `<span style="width:${w}%;background:${c}"></span>`;
+    const dot = (c: string) => `<i class="dot" style="background:${c}"></i>`;
+    const row = (c: string, label: string, val: string) =>
+      `<div class="stat"><span class="stat-label">${dot(c)}${label}</span>` +
+      `<span class="stat-val">${val}</span></div>`;
     $("stats").innerHTML =
-      row("🟢 Balanced", `${(s.pct.green ?? 0).toFixed(0)}%`) +
-      row("🟡 Slightly off", `${(s.pct.yellow ?? 0).toFixed(0)}%`) +
-      row("🔴 Imbalanced", `${(s.pct.red ?? 0).toFixed(0)}%`) +
-      row("🔵 Dynamic", `${(s.pct.dynamic ?? 0).toFixed(0)}%`);
+      `<div class="dist">${seg(g, STATE_COLORS.green)}${seg(y, STATE_COLORS.yellow)}` +
+      `${seg(r, STATE_COLORS.red)}${seg(d, STATE_COLORS.dynamic)}</div>` +
+      row(STATE_COLORS.green, "Balanced", `${g.toFixed(0)}%`) +
+      row(STATE_COLORS.yellow, "Slightly off", `${y.toFixed(0)}%`) +
+      row(STATE_COLORS.red, "Imbalanced", `${r.toFixed(0)}%`) +
+      row(STATE_COLORS.dynamic, "Dynamic", `${d.toFixed(0)}%`);
+    const frow = (label: string, val: string) =>
+      `<div class="stat"><span class="stat-label muted">${label}</span>` +
+      `<span class="stat-val">${val}</span></div>`;
     $("flags").innerHTML =
-      row("Base collapsed while reaching", `${s.baseCollapses}×`) +
-      row("Longest imbalance", `${s.longestImbalanceS.toFixed(1)}s`) +
-      row("Low-confidence frames", `${s.lowConfidencePct.toFixed(0)}%`);
+      frow("Base collapsed while reaching", `${s.baseCollapses}×`) +
+      frow("Longest imbalance", `${s.longestImbalanceS.toFixed(1)}s`) +
+      frow("Low-confidence frames", `${s.lowConfidencePct.toFixed(0)}%`);
   }
 
   const trimStart = $("trimstart") as HTMLInputElement;

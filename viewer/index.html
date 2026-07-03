@@ -8,49 +8,57 @@
 </head>
 <body>
   <div id="app">
-    <div>
+    <div id="left">
       <div id="stage">
         <video id="video" src="/data/video.mp4" playsinline muted></video>
         <canvas id="overlay"></canvas>
       </div>
       <div id="controls">
-        <button id="playpause" style="width:auto">Play</button>
+        <button id="playpause" title="Play / pause">▶</button>
         <input id="scrub" type="range" min="0" max="1000" value="0" />
-        <span id="clock" style="font-size:12px;color:#9aa4b2">0.0s</span>
+        <span id="clock">0.0s</span>
       </div>
       <div id="timeline" title="click to jump"></div>
     </div>
+
     <div id="side">
+      <div class="brand"><b>climb·friend</b><span>balance coach</span></div>
+
       <div class="card">
         <h3>This climb</h3>
         <div id="stats"></div>
       </div>
+
       <div class="card">
         <h3>Coaching flags</h3>
         <div id="flags"></div>
       </div>
+
       <div class="card">
-        <h3>Trim (climb window)</h3>
-        <div class="row"><span>start</span><span id="startlbl"></span></div>
+        <h3>Trim · climb window</h3>
+        <div class="field"><span>Start</span><span class="val" id="startlbl"></span></div>
         <input id="trimstart" type="range" min="0" max="1000" value="0" />
-        <div class="row"><span>end</span><span id="endlbl"></span></div>
+        <div class="field"><span>End</span><span class="val" id="endlbl"></span></div>
         <input id="trimend" type="range" min="0" max="1000" value="1000" />
       </div>
+
       <div class="card">
         <h3>Thresholds</h3>
-        <div class="row"><span>yellow</span><span id="ylbl"></span></div>
+        <div class="field"><span>Yellow</span><span class="val" id="ylbl"></span></div>
         <input id="ythr" type="range" min="0" max="100" value="15" />
-        <div class="row"><span>red</span><span id="rlbl"></span></div>
+        <div class="field"><span>Red</span><span class="val" id="rlbl"></span></div>
         <input id="rthr" type="range" min="0" max="100" value="35" />
       </div>
+
       <div class="card">
         <h3>Overlay</h3>
-        <label class="row"><span>skeleton</span><input id="tskel" type="checkbox" checked /></label>
-        <label class="row"><span>COG + gravity</span><input id="tcog" type="checkbox" checked /></label>
-        <label class="row"><span>base of support</span><input id="tbase" type="checkbox" checked /></label>
+        <label class="check"><span>Skeleton</span><input id="tskel" type="checkbox" checked /></label>
+        <label class="check"><span>COG + gravity</span><input id="tcog" type="checkbox" checked /></label>
+        <label class="check"><span>Base of support</span><input id="tbase" type="checkbox" checked /></label>
       </div>
-      <button id="export">⬇ Export annotated video</button>
-      <div id="exportstatus" style="font-size:12px;color:#9aa4b2;margin-top:8px"></div>
+
+      <button id="export">Export annotated video</button>
+      <div id="exportstatus"></div>
     </div>
   </div>
   <script type="module" src="/src/app.ts"></script>
