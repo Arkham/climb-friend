@@ -13,6 +13,7 @@ dist/
 
 # analysis outputs / media
 out/
+out_*/
 *.mov
 *.mp4
 !docs/**/*.mp4

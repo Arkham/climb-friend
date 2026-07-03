@@ -3,7 +3,7 @@ from climb_friend.params import Params
 
 def test_defaults_match_spec():
     p = Params()
-    assert p.contact_speed_threshold == 0.02
+    assert p.contact_speed_threshold == 0.3
     assert p.contact_hysteresis_s == 0.15
     assert p.balance_thresholds == {"yellow": 0.15, "red": 0.35}
     assert p.confidence_threshold == 0.6

@@ -161,10 +161,13 @@ stage is an independently testable unit with a clear input → output.
    whole clip is treated as active and the user trims manually. Output: a floor
    line, a suggested `climb_window`, and a per-frame `active` flag.
 5. **Contact detection (motion-based).** For each hand and foot, track its
-   speed frame-to-frame, normalized by body scale (e.g. shoulder-to-hip
-   distance) so it is zoom-independent. Below a threshold for a short window →
-   **planted**; above → **in transit**. Hysteresis prevents flicker. The
-   threshold is the exposed sensitivity knob.
+   speed frame-to-frame on the **smoothed** positions (raw keypoint jitter is
+   too noisy — real planted feet never register), normalized by body scale
+   (shoulder-to-hip distance) so it is zoom-independent. Below a threshold for a
+   short window → **planted**; above → **in transit**. Hysteresis prevents
+   flicker. The threshold is the exposed sensitivity knob; its default
+   (`0.3` body-scale/s) was calibrated against real bouldering footage — an
+   early `0.02` guess left every foot reading as in-transit.
 6. **Base of support + balance score.** The base is the horizontal span between
    planted feet (a single planted foot → the base is essentially a point; both
    feet in transit → no base). The raw balance number is the horizontal distance
@@ -194,7 +197,7 @@ export scale by the video's width/height.
              "fps": 30, "frame_count": 900, "duration_s": 30 },
   "params": {                        // every knob used, for reproducibility
     "pose_model": "mediapipe_pose_heavy",
-    "contact_speed_threshold": 0.02,   // body-scale units per second
+    "contact_speed_threshold": 0.3,    // body-scale units/s (calibrated on real footage)
     "contact_hysteresis_s": 0.15,
     "balance_thresholds": { "yellow": 0.15, "red": 0.35 },
     "confidence_threshold": 0.6,       // below → frame marked low_confidence

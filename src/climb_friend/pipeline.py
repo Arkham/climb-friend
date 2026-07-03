@@ -69,14 +69,15 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
     cogs = [center_of_gravity(fr) if fr is not None else None for fr in smoothed]
     confidences = [_confidence(fr) for fr in frames]
 
-    # Displayed contact coords come from smoothed landmarks; planted detection
-    # and the floor/window run on RAW positions, so genuine stillness reads as
-    # zero motion (no smoothing lag delaying the climb-window edges).
+    # Displayed contact coords AND planted detection use smoothed landmarks:
+    # raw keypoint jitter is far too noisy for the speed threshold, so real
+    # planted feet never register. The floor/window still use RAW foot heights
+    # (below), where exact edges matter more than jitter.
     sm_pts = {k: [_point(fr, idx) for fr in smoothed] for k, idx in _CONTACT_IDX.items()}
     raw_pts = {k: [_point(fr, idx) for fr in frames] for k, idx in _CONTACT_IDX.items()}
     planted = {
         k: detect_planted(
-            raw_pts[k],
+            sm_pts[k],
             body_scales,
             fps,
             params.contact_speed_threshold,
