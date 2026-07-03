@@ -1,0 +1,30 @@
+[project]
+name = "climb-friend"
+version = "0.1.0"
+description = "Balance-coaching overlay for climbing videos"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "numpy>=1.26",
+    "pydantic>=2.6",
+    "opencv-python>=4.9",
+    "mediapipe>=0.10.35",
+]
+
+[project.scripts]
+climb-friend = "climb_friend.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
