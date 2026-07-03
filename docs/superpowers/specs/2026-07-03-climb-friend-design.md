@@ -177,8 +177,10 @@ stage is an independently testable unit with a clear input → output.
    dot and colors do not jitter. **`analysis.json` stores the smoothed values**
    — the renderer therefore stays a pure, stateless function of a single frame's
    data (critical for the shared viewer/export renderer). Raw landmarks are not
-   persisted. Frames with poor pose visibility are marked low-confidence and
-   shown neutral.
+   persisted. Per-frame `confidence` is the **mean MediaPipe visibility of the 8
+   key joints** (shoulders 11/12, hips 23/24, knees 25/26, ankles 27/28); a
+   frame with `confidence < params.confidence_threshold` is marked
+   `low_confidence` and shown neutral.
 
 ## 5. Shared data contract (`analysis.json`)
 
@@ -195,6 +197,7 @@ export scale by the video's width/height.
     "contact_speed_threshold": 0.02,   // body-scale units per second
     "contact_hysteresis_s": 0.15,
     "balance_thresholds": { "yellow": 0.15, "red": 0.35 },
+    "confidence_threshold": 0.6,       // below → frame marked low_confidence
     "floor": { "margin": 0.05, "min_climb_s": 1.0, "hysteresis_s": 0.3 },
     "smoothing": { "min_cutoff": 1.0, "beta": 0.007, "d_cutoff": 1.0 }
   },
@@ -226,7 +229,7 @@ Notes:
 - `low_confidence` frame: `landmarks`/`cog` are still populated (best estimate),
   `balance: { "state": "low_confidence", "offset": null }`.
 - `dynamic` frame (both feet in transit, `base_of_support.kind: "none"`):
-  `offset: null`.
+  `balance: { "state": "dynamic", "offset": null }`.
 - `idle` frame (outside `climb_window`): `active: false`,
   `balance: { "state": "idle", "offset": null }`. Pose/COG may still be present.
 - `offset` is a real number **only** for `green` / `yellow` / `red` frames.
