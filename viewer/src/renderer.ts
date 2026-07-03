@@ -1,4 +1,4 @@
-import { colorForFrame, overlayColor } from "./colors";
+import { overlayColor } from "./colors";
 import type { Frame, Thresholds } from "./types";
 
 export interface Dims { width: number; height: number; }
@@ -25,10 +25,8 @@ export function drawOverlay(
   opts: RenderOpts,
 ): void {
   const { width: W, height: H } = dims;
-  // Continuous green->yellow->red color (smooth), plus the discrete state key
-  // for the badge label so it stays consistent with the threshold sliders.
+  // Continuous green->yellow->red color (smooth); drawn on the COG + gravity line.
   const color = overlayColor(f, opts.thresholds);
-  const stateKey = colorForFrame(f, opts.thresholds).key;
   const lm = new Map(f.landmarks.map((l) => [l.name, [l.x * W, l.y * H] as [number, number]]));
 
   if (opts.show.skeleton && lm.size) {
@@ -69,10 +67,4 @@ export function drawOverlay(
     ctx.strokeStyle = "#000000"; ctx.lineWidth = 2; ctx.stroke();
   }
 
-  // balance label (top-left); the balance color lives on the COG + gravity line
-  const label = stateKey.toUpperCase()
-    + (f.balance.offset != null ? `  off=${f.balance.offset.toFixed(2)}` : "");
-  ctx.fillStyle = color;
-  ctx.font = `${Math.round(W * 0.035)}px sans-serif`;
-  ctx.fillText(label, W * 0.03, H * 0.05);
 }
