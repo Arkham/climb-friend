@@ -182,3 +182,29 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
         climb_window=ClimbWindow(start_t=start_i / fps, end_t=end_i / fps, auto=True),
         frames=out_frames,
     )
+
+
+def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30.0):
+    """Full pipeline: transcode -> pose per frame -> analyze -> write outputs.
+
+    `pose_provider` defaults to MediaPipe; inject a FakePoseProvider for tests.
+    Writes `<out_dir>/video.mp4` and `<out_dir>/analysis.json`.
+    """
+    from .video import iter_frames, probe, transcode
+
+    os.makedirs(out_dir, exist_ok=True)
+    video_out = os.path.join(out_dir, "video.mp4")
+    transcode(input_path, video_out, fps=fps)
+    meta = probe(video_out)
+
+    if pose_provider is None:
+        from .pose import MediaPipePoseProvider
+        pose_provider = MediaPipePoseProvider()
+
+    frames = [pose_provider.estimate(frame) for frame in iter_frames(video_out)]
+    analysis = analyze(frames, fps=meta["fps"], width=meta["width"],
+                       height=meta["height"], params=params)
+
+    with open(os.path.join(out_dir, "analysis.json"), "w") as fh:
+        fh.write(analysis.model_dump_json(indent=2))
+    return analysis
