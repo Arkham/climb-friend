@@ -34,7 +34,8 @@ your clip (.mov/.mp4)
 
 - Python 3.11–3.13, managed with [`uv`](https://docs.astral.sh/uv/)
 - [`ffmpeg`](https://ffmpeg.org/) + `ffprobe` on your `PATH`
-- [`pnpm`](https://pnpm.io/) + Node (for the viewer)
+- Node 18+ and [`pnpm`](https://pnpm.io/) 9 (for the viewer)
+- `curl` or `wget` (to download the pose model)
 
 ## Setup
 
@@ -52,28 +53,44 @@ pnpm --dir viewer build
 
 ## Usage
 
-Analyze a clip:
+Record a head-on clip of a single climber (`.mov` or `.mp4` — see
+[Scope](#scope-v1)), then analyze it:
 
 ```bash
 uv run climb-friend analyze path/to/climb.mov -o out
 ```
 
-Open the interactive viewer for the result:
+`analyze` is the heavy computer-vision pass (a ~20s clip takes ~30–60s) and
+writes `out/analysis.json` + `out/video.mp4`. Open the interactive viewer for
+the result:
 
 ```bash
-uv run climb-friend view out
+uv run climb-friend view out          # opens your browser at 127.0.0.1:8000
 ```
 
 Then use the viewer to scrub, adjust the climb-window trim handles and balance
 thresholds (re-colors instantly, no re-analysis), toggle overlays, and export an
-annotated video.
+annotated video. Pass `--port N` to change the port, or `--no-open` to skip
+opening the browser.
 
 ## Development
 
+`make check` runs the same non-mutating suite as CI for both Python and the
+viewer:
+
 ```bash
-make check     # format + lint + typecheck + tests, Python and viewer
-make test      # run all tests
-make e2e       # viewer Playwright end-to-end (needs a built fixture)
+make check     # lint + format-check + typecheck + tests (Python + viewer)
+make format    # auto-fix formatting + lint (ruff + prettier)
+make test      # just the unit tests (pytest + vitest)
+```
+
+The end-to-end tests drive the real viewer with Playwright against a generated
+fixture. Install the browser once, then run `make e2e` (it builds the fixture
+for you):
+
+```bash
+pnpm --dir viewer exec playwright install chromium   # one-time
+make e2e
 ```
 
 Or per-language:
