@@ -41,6 +41,7 @@ def test_full_analysis_roundtrips_json():
             "duration_s": 0.033,
         },
         params={"pose_model": "mediapipe_pose_heavy"},
+        landmark_names=["nose"],
         floor={"y": 0.9, "auto": True},
         climb_window={"start_t": 0.0, "end_t": 0.0, "auto": True},
         frames=[_min_frame()],

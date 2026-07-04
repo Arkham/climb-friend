@@ -15,32 +15,51 @@ async function main() {
   const dur = analysis.video.duration_s;
 
   const thresholds: Thresholds = { yellow: 0.15, red: 0.35 };
-  const win: Window = { start_t: analysis.climb_window.start_t, end_t: analysis.climb_window.end_t };
+  const win: Window = {
+    start_t: analysis.climb_window.start_t,
+    end_t: analysis.climb_window.end_t,
+  };
   const show = { skeleton: true, cog: true, base: true };
-  const opts = (): RenderOpts => ({ thresholds, show });
+  const opts = (): RenderOpts => ({ thresholds, show, names: analysis.landmark_names });
 
-  function render() {
-    // Keep the drawing buffer matched to the video's displayed size so overlay
-    // coordinates (normalized * canvas size) line up with the frame.
+  // Keep the drawing buffer matched to the video's displayed size so overlay
+  // coordinates (normalized * canvas size) line up with the frame.
+  function syncSize() {
     if (canvas.width !== video.clientWidth || canvas.height !== video.clientHeight) {
       canvas.width = video.clientWidth;
       canvas.height = video.clientHeight;
     }
+  }
+  function paint() {
+    syncSize();
     const f = frameAtTime(analysis, video.currentTime);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (f) drawOverlay(ctx, f, { width: canvas.width, height: canvas.height }, opts());
     ($("scrub") as HTMLInputElement).value = String((video.currentTime / dur) * 1000);
     $("clock").textContent = `${video.currentTime.toFixed(1)}s`;
-    requestAnimationFrame(render);
   }
-  requestAnimationFrame(render);
+  // Drive continuous redraw only while playing; otherwise repaint on demand
+  // (seek, resize, control changes) so an idle/paused viewer costs no CPU.
+  function loop() {
+    paint();
+    if (!video.paused && !video.ended) requestAnimationFrame(loop);
+  }
+  video.addEventListener("play", () => requestAnimationFrame(loop));
+  video.addEventListener("seeked", paint);
+  video.addEventListener("loadeddata", paint);
+  new ResizeObserver(paint).observe(video);
+  paint();
 
-  $("playpause").onclick = () => { if (video.paused) video.play(); else video.pause(); };
+  $("playpause").onclick = () => {
+    if (video.paused) video.play();
+    else video.pause();
+  };
   video.onplay = () => ($("playpause").textContent = "⏸");
   video.onpause = () => ($("playpause").textContent = "▶");
 
   ($("scrub") as HTMLInputElement).oninput = (e) => {
     video.currentTime = (Number((e.target as HTMLInputElement).value) / 1000) * dur;
+    paint();
   };
 
   // timeline strip: a smooth green->yellow->red gradient from the per-frame offset
@@ -92,7 +111,8 @@ async function main() {
     const hi = (win.end_t / dur) * 100;
     ($("trimfill") as HTMLElement).style.left = `${lo}%`;
     ($("trimfill") as HTMLElement).style.width = `${Math.max(0, hi - lo)}%`;
-    drawTimeline(); drawStats();
+    drawTimeline();
+    drawStats();
   }
   trimStart.oninput = () => {
     win.start_t = Math.min((Number(trimStart.value) / 1000) * dur, win.end_t);
@@ -104,12 +124,29 @@ async function main() {
     trimEnd.value = String((win.end_t / dur) * 1000);
     refreshAll();
   };
-  ($("ythr") as HTMLInputElement).oninput = (e) => { thresholds.yellow = Number((e.target as HTMLInputElement).value) / 100; refreshAll(); };
-  ($("rthr") as HTMLInputElement).oninput = (e) => { thresholds.red = Number((e.target as HTMLInputElement).value) / 100; refreshAll(); };
+  ($("ythr") as HTMLInputElement).oninput = (e) => {
+    thresholds.yellow = Number((e.target as HTMLInputElement).value) / 100;
+    refreshAll();
+    paint();
+  };
+  ($("rthr") as HTMLInputElement).oninput = (e) => {
+    thresholds.red = Number((e.target as HTMLInputElement).value) / 100;
+    refreshAll();
+    paint();
+  };
 
-  ($("tskel") as HTMLInputElement).onchange = (e) => { show.skeleton = (e.target as HTMLInputElement).checked; };
-  ($("tcog") as HTMLInputElement).onchange = (e) => { show.cog = (e.target as HTMLInputElement).checked; };
-  ($("tbase") as HTMLInputElement).onchange = (e) => { show.base = (e.target as HTMLInputElement).checked; };
+  ($("tskel") as HTMLInputElement).onchange = (e) => {
+    show.skeleton = (e.target as HTMLInputElement).checked;
+    paint();
+  };
+  ($("tcog") as HTMLInputElement).onchange = (e) => {
+    show.cog = (e.target as HTMLInputElement).checked;
+    paint();
+  };
+  ($("tbase") as HTMLInputElement).onchange = (e) => {
+    show.base = (e.target as HTMLInputElement).checked;
+    paint();
+  };
 
   $("export").onclick = async () => {
     const btn = $("export") as HTMLButtonElement;
@@ -117,7 +154,9 @@ async function main() {
     $("exportstatus").textContent = "Exporting… (plays through in real time)";
     try {
       const blob = await exportOverlayVideo(video, analysis, {
-        thresholds, show, win,
+        thresholds,
+        show,
+        win,
         onProgress: (p) => ($("exportstatus").textContent = `Exporting… ${(p * 100).toFixed(0)}%`),
       });
       const a = document.createElement("a");

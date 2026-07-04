@@ -32,11 +32,18 @@ class MediaPipePoseProvider:
     """Adapter over MediaPipe Tasks PoseLandmarker (heavy model)."""
 
     def __init__(self, model_asset_path: str | None = None) -> None:
+        import os
+
         import mediapipe as mp
         from mediapipe.tasks import python
         from mediapipe.tasks.python import vision
 
         path = model_asset_path or _default_model_path()
+        if not os.path.isfile(path):
+            raise FileNotFoundError(
+                f"pose model not found at {path}. Run ./scripts/fetch_model.sh "
+                "(or set CLIMB_FRIEND_POSE_MODEL to its location)."
+            )
         base = python.BaseOptions(model_asset_path=path)
         options = vision.PoseLandmarkerOptions(
             base_options=base,

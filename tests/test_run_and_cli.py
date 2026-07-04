@@ -73,3 +73,16 @@ def test_cli_runs_end_to_end(tmp_path):
         text=True,
     )
     assert result.returncode != 0
+
+
+def test_cli_reports_bad_video_cleanly(tmp_path):
+    bad = tmp_path / "broken.mp4"
+    bad.write_text("not a video")
+    result = subprocess.run(
+        ["uv", "run", "climb-friend", "analyze", str(bad), "-o", str(tmp_path / "out")],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "error:" in result.stderr.lower()
+    assert "Traceback" not in result.stderr

@@ -1,11 +1,12 @@
 """Pure analysis core: per-frame landmarks -> validated Analysis."""
 
+import json
 import os
 
 import numpy as np
 
 from . import landmarks as L
-from .balance import base_of_support, classify, offset_for
+from .balance import Base, base_of_support, classify, offset_for
 from .body_scale import torso_length
 from .cog import center_of_gravity
 from .contacts import detect_planted
@@ -20,7 +21,6 @@ from .schema import (
     Contacts,
     FloorInfo,
     Frame,
-    Landmark,
     Point,
     VideoMeta,
 )
@@ -106,8 +106,8 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
     # filter would report an offset inconsistent with the base the overlay draws
     # (e.g. red while the COG sits inside a two-foot base). The smoothed COG keeps
     # this stable frame to frame.
-    frame_offset = [None] * n
-    base_cache = [None] * n
+    frame_offset: list[float | None] = [None] * n
+    base_cache: list[Base | None] = [None] * n
     for i in range(n):
         active = start_i <= i <= end_i
         if smoothed[i] is None or confidences[i] < params.confidence_threshold or not active:
@@ -119,8 +119,10 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
             planted["right_foot"][i],
         )
         base_cache[i] = base
-        if base is not None and body_scales[i]:
-            frame_offset[i] = offset_for(cogs[i][0], base, body_scales[i])
+        cog_i = cogs[i]
+        bs = body_scales[i]
+        if base is not None and cog_i is not None and bs:
+            frame_offset[i] = offset_for(cog_i[0], base, bs)
 
     y_thr = params.balance_thresholds["yellow"]
     r_thr = params.balance_thresholds["red"]
@@ -147,19 +149,15 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
             )
             continue
 
-        lms = [
-            Landmark(
-                name=L.NAMES[j], x=float(fr[j, 0]), y=float(fr[j, 1]), v=float(frames[i][j, 2])
-            )
-            for j in range(33)
-        ]
+        lms = [(float(fr[j, 0]), float(fr[j, 1])) for j in range(33)]
         contacts = Contacts(
             **{
                 k: Contact(planted=planted[k][i], x=sm_pts[k][i][0], y=sm_pts[k][i][1])
                 for k in _CONTACT_IDX
             }
         )
-        cog = Point(x=cogs[i][0], y=cogs[i][1])
+        cg = cogs[i]
+        cog = Point(x=cg[0], y=cg[1]) if cg is not None else None
         base = base_cache[i]
         bos = None
         if base is not None:
@@ -199,18 +197,45 @@ def analyze(frames, fps: float, width: int, height: int, params: Params) -> Anal
             path="video.mp4", width=width, height=height, fps=fps, frame_count=n, duration_s=n / fps
         ),
         params=params.as_dict(),
+        landmark_names=list(L.NAMES),
         floor=FloorInfo(y=floor_y if floor_y is not None else 1.0, auto=True),
         climb_window=ClimbWindow(start_t=start_i / fps, end_t=end_i / fps, auto=True),
         frames=out_frames,
     )
 
 
-def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30.0):
+def _round_floats(obj: object, ndigits: int) -> object:
+    if isinstance(obj, float):
+        return round(obj, ndigits)
+    if isinstance(obj, dict):
+        return {k: _round_floats(v, ndigits) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_round_floats(v, ndigits) for v in obj]
+    return obj
+
+
+def serialize_analysis(analysis: Analysis, ndigits: int = 5) -> str:
+    """Serialize to compact JSON for the viewer to download and parse.
+
+    The browser fetches and parses this on every load, so it is kept small:
+    17-digit floats are rounded to 5 dp (sub-pixel at 1080p), pretty-print
+    whitespace is dropped, and landmarks are flat [x, y] pairs whose meaning
+    comes from the single top-level `landmark_names` list rather than a `name`
+    repeated on every one. Together this is ~84% smaller than the pretty form.
+    """
+    return json.dumps(_round_floats(analysis.model_dump(), ndigits), separators=(",", ":"))
+
+
+def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30.0, progress=False):
     """Full pipeline: transcode -> pose per frame -> analyze -> write outputs.
 
     `pose_provider` defaults to MediaPipe; inject a FakePoseProvider for tests.
-    Writes `<out_dir>/video.mp4` and `<out_dir>/analysis.json`.
+    `progress=True` prints per-frame pose progress to stderr (long clips look
+    otherwise hung during the heavy CV loop). Writes `<out_dir>/video.mp4` and
+    `<out_dir>/analysis.json`.
     """
+    import sys
+
     from .video import iter_frames, probe, transcode
 
     os.makedirs(out_dir, exist_ok=True)
@@ -223,11 +248,22 @@ def run(input_path, out_dir, params: Params, pose_provider=None, fps: float = 30
 
         pose_provider = MediaPipePoseProvider()
 
-    frames = [pose_provider.estimate(frame) for frame in iter_frames(video_out)]
+    # ffprobe's count is only an estimate for the progress bar; the authoritative
+    # frame_count is len(frames) below, from what OpenCV actually decodes.
+    total = meta["frame_count"] or 0
+    frames = []
+    for idx, frame in enumerate(iter_frames(video_out)):
+        frames.append(pose_provider.estimate(frame))
+        if progress and (idx % 15 == 0 or idx + 1 == total):
+            suffix = f"/{total}" if total else ""
+            pct = f" ({100 * (idx + 1) / total:.0f}%)" if total else ""
+            print(f"\rPose estimation: {idx + 1}{suffix}{pct}", end="", file=sys.stderr, flush=True)
+    if progress:
+        print(file=sys.stderr)
     analysis = analyze(
         frames, fps=meta["fps"], width=meta["width"], height=meta["height"], params=params
     )
 
     with open(os.path.join(out_dir, "analysis.json"), "w") as fh:
-        fh.write(analysis.model_dump_json(indent=2))
+        fh.write(serialize_analysis(analysis))
     return analysis

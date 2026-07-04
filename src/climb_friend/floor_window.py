@@ -29,13 +29,10 @@ def detect_climb_window(
     """
     n = len(left_ys)
     threshold = floor_y - margin
-    active = [
-        left_ys[i] is not None
-        and right_ys[i] is not None
-        and left_ys[i] < threshold
-        and right_ys[i] < threshold
-        for i in range(n)
-    ]
+    active = []
+    for i in range(n):
+        ly, ry = left_ys[i], right_ys[i]
+        active.append(ly is not None and ry is not None and ly < threshold and ry < threshold)
     # Keep only contiguous off-floor runs at least `min_climb_s` long (rejects
     # fidgets); the window spans from the first to the last kept run. Using run
     # lengths rather than a debounce keeps the run's exact frame boundaries.

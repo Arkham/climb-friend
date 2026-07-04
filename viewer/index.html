@@ -1,67 +1,76 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>climb-friend</title>
-  <link rel="stylesheet" href="/src/style.css" />
-</head>
-<body>
-  <div id="app">
-    <div id="left">
-      <div id="stage">
-        <video id="video" src="/data/video.mp4" playsinline muted></video>
-        <canvas id="overlay"></canvas>
-      </div>
-      <div id="controls">
-        <button id="playpause" title="Play / pause">▶</button>
-        <input id="scrub" type="range" min="0" max="1000" value="0" />
-        <span id="clock">0.0s</span>
-      </div>
-      <div id="timeline" title="click to jump"></div>
-    </div>
-
-    <div id="side">
-      <div class="card">
-        <h3>This climb</h3>
-        <div id="stats"></div>
-      </div>
-
-      <div class="card">
-        <h3>Coaching flags</h3>
-        <div id="flags"></div>
-      </div>
-
-      <div class="card">
-        <h3>Trim · climb window</h3>
-        <div class="field"><span>Window</span><span class="val"><span id="startlbl"></span> – <span id="endlbl"></span></span></div>
-        <div class="dual">
-          <div class="dual-track"></div>
-          <div class="dual-fill" id="trimfill"></div>
-          <input id="trimstart" type="range" min="0" max="1000" value="0" />
-          <input id="trimend" type="range" min="0" max="1000" value="1000" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>climb-friend</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="left">
+        <div id="stage">
+          <video id="video" src="/data/video.mp4" playsinline muted></video>
+          <canvas id="overlay"></canvas>
         </div>
+        <div id="controls">
+          <button id="playpause" title="Play / pause">▶</button>
+          <input id="scrub" type="range" min="0" max="1000" value="0" />
+          <span id="clock">0.0s</span>
+        </div>
+        <div id="timeline" title="click to jump"></div>
       </div>
 
-      <div class="card">
-        <h3>Thresholds</h3>
-        <div class="field"><span>Yellow</span><span class="val" id="ylbl"></span></div>
-        <input id="ythr" type="range" min="0" max="100" value="15" />
-        <div class="field"><span>Red</span><span class="val" id="rlbl"></span></div>
-        <input id="rthr" type="range" min="0" max="100" value="35" />
-      </div>
+      <div id="side">
+        <div class="card">
+          <h3>This climb</h3>
+          <div id="stats"></div>
+        </div>
 
-      <div class="card">
-        <h3>Overlay</h3>
-        <label class="check"><span>Skeleton</span><input id="tskel" type="checkbox" checked /></label>
-        <label class="check"><span>COG + gravity</span><input id="tcog" type="checkbox" checked /></label>
-        <label class="check"><span>Base of support</span><input id="tbase" type="checkbox" checked /></label>
-      </div>
+        <div class="card">
+          <h3>Coaching flags</h3>
+          <div id="flags"></div>
+        </div>
 
-      <button id="export">Export annotated video</button>
-      <div id="exportstatus"></div>
+        <div class="card">
+          <h3>Trim · climb window</h3>
+          <div class="field">
+            <span>Window</span
+            ><span class="val"><span id="startlbl"></span> – <span id="endlbl"></span></span>
+          </div>
+          <div class="dual">
+            <div class="dual-track"></div>
+            <div class="dual-fill" id="trimfill"></div>
+            <input id="trimstart" type="range" min="0" max="1000" value="0" />
+            <input id="trimend" type="range" min="0" max="1000" value="1000" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Thresholds</h3>
+          <div class="field"><span>Yellow</span><span class="val" id="ylbl"></span></div>
+          <input id="ythr" type="range" min="0" max="100" value="15" />
+          <div class="field"><span>Red</span><span class="val" id="rlbl"></span></div>
+          <input id="rthr" type="range" min="0" max="100" value="35" />
+        </div>
+
+        <div class="card">
+          <h3>Overlay</h3>
+          <label class="check"
+            ><span>Skeleton</span><input id="tskel" type="checkbox" checked
+          /></label>
+          <label class="check"
+            ><span>COG + gravity</span><input id="tcog" type="checkbox" checked
+          /></label>
+          <label class="check"
+            ><span>Base of support</span><input id="tbase" type="checkbox" checked
+          /></label>
+        </div>
+
+        <button id="export">Export annotated video</button>
+        <div id="exportstatus"></div>
+      </div>
     </div>
-  </div>
-  <script type="module" src="/src/app.ts"></script>
-</body>
+    <script type="module" src="/src/app.ts"></script>
+  </body>
 </html>

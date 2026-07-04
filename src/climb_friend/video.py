@@ -7,9 +7,23 @@ from collections.abc import Iterator
 import numpy as np
 
 
+class VideoError(RuntimeError):
+    """Raised when ffmpeg/ffprobe cannot read or transcode the input."""
+
+
+def _run(cmd: list[str], what: str, path: str) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(cmd, check=True, capture_output=True, text=True)
+    except FileNotFoundError as e:
+        raise VideoError(f"{cmd[0]} not found on PATH; install ffmpeg to {what}") from e
+    except subprocess.CalledProcessError as e:
+        tail = "\n".join((e.stderr or "").strip().splitlines()[-4:])
+        raise VideoError(f"failed to {what} {path}:\n{tail}") from e
+
+
 def transcode(input_path: str, out_path: str, fps: float) -> None:
     """Normalize to web-playable H.264 mp4 at a constant fps (rotation applied)."""
-    subprocess.run(
+    _run(
         [
             "ffmpeg",
             "-y",
@@ -27,14 +41,14 @@ def transcode(input_path: str, out_path: str, fps: float) -> None:
             "+faststart",
             out_path,
         ],
-        check=True,
-        capture_output=True,
+        "transcode",
+        input_path,
     )
 
 
 def probe(path: str) -> dict:
     """Return {width, height, fps, frame_count, duration_s} via ffprobe."""
-    out = subprocess.run(
+    out = _run(
         [
             "ffprobe",
             "-v",
@@ -47,11 +61,12 @@ def probe(path: str) -> dict:
             "v:0",
             path,
         ],
-        check=True,
-        capture_output=True,
-        text=True,
+        "probe",
+        path,
     ).stdout
     data = json.loads(out)
+    if not data.get("streams"):
+        raise VideoError(f"no video stream found in {path}")
     stream = data["streams"][0]
     num, den = stream["avg_frame_rate"].split("/")
     fps = float(num) / float(den) if float(den) else 0.0

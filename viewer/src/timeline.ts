@@ -1,8 +1,14 @@
 import { STATE_COLORS, colorForFrame, overlayColor } from "./colors";
 import type { Analysis, Frame, Thresholds } from "./types";
 
-export interface Window { start_t: number; end_t: number; }
-export interface GradientStop { frac: number; css: string; }
+export interface Window {
+  start_t: number;
+  end_t: number;
+}
+export interface GradientStop {
+  frac: number;
+  css: string;
+}
 export interface Stats {
   total: number;
   pct: Record<string, number>;

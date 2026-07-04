@@ -1,4 +1,5 @@
 import threading
+import urllib.error
 import urllib.request
 from http.server import HTTPServer
 
@@ -29,6 +30,32 @@ def test_serves_data_and_app(tmp_path):
 
     got = urllib.request.urlopen(base + "/data/analysis.json").read().decode()
     assert '"version": 1' in got
+
+    server.shutdown()
+
+
+def test_rejects_path_traversal(tmp_path):
+    dist = tmp_path / "dist"
+    data = tmp_path / "data"
+    dist.mkdir()
+    data.mkdir()
+    (dist / "index.html").write_text("x")
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP SECRET")
+
+    server = make_server(str(dist), str(data), port=0)
+    _serve(server)
+    port = server.server_address[1]
+    base = f"http://127.0.0.1:{port}"
+
+    for evil in ("/../secret.txt", "/data/../../secret.txt", "/data/%2e%2e/%2e%2e/secret.txt"):
+        try:
+            resp = urllib.request.urlopen(base + evil)
+            body = resp.read().decode()
+        except urllib.error.HTTPError as e:
+            assert e.code == 404
+            continue
+        assert "TOP SECRET" not in body, f"traversal leaked via {evil}"
 
     server.shutdown()
 

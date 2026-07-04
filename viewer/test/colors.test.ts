@@ -4,8 +4,14 @@ import type { Frame } from "../src/types";
 
 function frame(state: Frame["balance"]["state"], offset: number | null): Frame {
   return {
-    i: 0, t: 0, confidence: 1, active: true, landmarks: [],
-    cog: null, contacts: null, base_of_support: null,
+    i: 0,
+    t: 0,
+    confidence: 1,
+    active: true,
+    landmarks: [],
+    cog: null,
+    contacts: null,
+    base_of_support: null,
     balance: { state, offset },
   };
 }
@@ -50,9 +56,12 @@ describe("blendColor / overlayColor (continuous gradient)", () => {
   test("interpolates smoothly between stops", () => {
     const c = blendColor(0.1, T);
     const [r, g, b] = c.match(/\d+/g)!.map(Number);
-    expect(r).toBeGreaterThan(62); expect(r).toBeLessThan(224);
-    expect(g).toBeLessThan(196); expect(g).toBeGreaterThan(169);
-    expect(b).toBeLessThan(109); expect(b).toBeGreaterThan(46);
+    expect(r).toBeGreaterThan(62);
+    expect(r).toBeLessThan(224);
+    expect(g).toBeLessThan(196);
+    expect(g).toBeGreaterThan(169);
+    expect(b).toBeLessThan(109);
+    expect(b).toBeGreaterThan(46);
   });
   test("overlayColor blends scored frames, keeps fixed colors otherwise", () => {
     expect(overlayColor(frame("red", 0.4), T)).toBe("rgb(226, 86, 74)");

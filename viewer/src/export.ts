@@ -11,7 +11,10 @@ export interface ExportOpts {
 
 function seek(video: HTMLVideoElement, t: number): Promise<void> {
   return new Promise((res) => {
-    const done = () => { video.removeEventListener("seeked", done); res(); };
+    const done = () => {
+      video.removeEventListener("seeked", done);
+      res();
+    };
     video.addEventListener("seeked", done);
     video.currentTime = t;
   });
@@ -25,15 +28,23 @@ export async function exportOverlayVideo(
   const W = analysis.video.width;
   const H = analysis.video.height;
   const canvas = document.createElement("canvas");
-  canvas.width = W; canvas.height = H;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext("2d")!;
+
+  if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+    throw new Error("video export is not supported in this browser");
+  }
 
   const stream = canvas.captureStream(analysis.video.fps);
   const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-    ? "video/webm;codecs=vp9" : "video/webm";
+    ? "video/webm;codecs=vp9"
+    : "video/webm";
   const rec = new MediaRecorder(stream, { mimeType: mime });
   const chunks: BlobPart[] = [];
-  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  rec.ondataavailable = (e) => {
+    if (e.data.size) chunks.push(e.data);
+  };
   const finished = new Promise<Blob>((res) => {
     rec.onstop = () => res(new Blob(chunks, { type: "video/webm" }));
   });
@@ -49,13 +60,22 @@ export async function exportOverlayVideo(
     const drawCurrent = () => {
       ctx.drawImage(video, 0, 0, W, H);
       const f = frameAtTime(analysis, video.currentTime);
-      if (f) drawOverlay(ctx, f, { width: W, height: H }, { thresholds: opts.thresholds, show: opts.show });
+      if (f)
+        drawOverlay(
+          ctx,
+          f,
+          { width: W, height: H },
+          { thresholds: opts.thresholds, show: opts.show, names: analysis.landmark_names },
+        );
       const span = opts.win.end_t - opts.win.start_t || 1;
       opts.onProgress?.(Math.min(1, (video.currentTime - opts.win.start_t) / span));
     };
     const step = () => {
       drawCurrent();
-      if (video.currentTime >= opts.win.end_t || video.ended) { resolve(); return; }
+      if (video.currentTime >= opts.win.end_t || video.ended) {
+        resolve();
+        return;
+      }
       if (anyVideo.requestVideoFrameCallback) anyVideo.requestVideoFrameCallback(step);
       else setTimeout(step, 1000 / analysis.video.fps);
     };

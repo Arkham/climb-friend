@@ -3,13 +3,19 @@ import { createCanvas } from "@napi-rs/canvas";
 import { drawOverlay } from "../src/renderer";
 import type { Frame } from "../src/types";
 
+const NAMES = ["left_shoulder", "right_shoulder", "left_hip", "right_hip"];
+
 function greenFrame(): Frame {
-  const L = (name: string, x: number, y: number): any => ({ name, x, y, v: 1 });
   return {
-    i: 0, t: 0, confidence: 1, active: true,
+    i: 0,
+    t: 0,
+    confidence: 1,
+    active: true,
     landmarks: [
-      L("left_shoulder", 0.42, 0.30), L("right_shoulder", 0.58, 0.30),
-      L("left_hip", 0.45, 0.55), L("right_hip", 0.55, 0.55),
+      [0.42, 0.3],
+      [0.58, 0.3],
+      [0.45, 0.55],
+      [0.55, 0.55],
     ],
     cog: { x: 0.5, y: 0.5 },
     contacts: {
@@ -26,6 +32,7 @@ function greenFrame(): Frame {
 const OPTS = {
   thresholds: { yellow: 0.15, red: 0.35 },
   show: { skeleton: true, cog: true, base: true },
+  names: NAMES,
 };
 
 function px(ctx: any, x: number, y: number) {
@@ -67,7 +74,10 @@ describe("drawOverlay", () => {
     const c = createCanvas(200, 200);
     const ctx = c.getContext("2d") as any;
     const f = greenFrame();
-    f.cog = null; f.contacts = null; f.base_of_support = null; f.landmarks = [];
+    f.cog = null;
+    f.contacts = null;
+    f.base_of_support = null;
+    f.landmarks = [];
     f.balance = { state: "no_pose", offset: null };
     expect(() => drawOverlay(ctx, f, { width: 200, height: 200 }, OPTS)).not.toThrow();
     const [r, g, b] = px(ctx, 100, 100);

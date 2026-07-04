@@ -1,6 +1,10 @@
 """Base of support and balance scoring (feet-centric, 2D)."""
 
-Base = tuple[float, float, str]  # (x_min, x_max, kind)
+from typing import Literal
+
+BaseKind = Literal["two_feet", "one_foot", "none"]
+BalanceState = Literal["green", "yellow", "red"]
+Base = tuple[float, float, BaseKind]  # (x_min, x_max, kind)
 
 
 def base_of_support(
@@ -38,7 +42,7 @@ def offset_for(cog_x: float, base: Base, body_scale: float) -> float:
     return raw / body_scale
 
 
-def classify(offset: float, yellow: float, red: float) -> str:
+def classify(offset: float, yellow: float, red: float) -> BalanceState:
     """Map a normalized offset to a balance state (boundaries escalate)."""
     if offset < yellow:
         return "green"

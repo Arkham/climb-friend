@@ -10,6 +10,7 @@ import mimetypes
 import os
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import unquote
 
 _CHUNK = 64 * 1024
 
@@ -18,20 +19,30 @@ class _Handler(BaseHTTPRequestHandler):
     dist_dir = ""
     data_dir = ""
 
-    def _resolve(self, path: str) -> str:
-        clean = path.split("?", 1)[0].split("#", 1)[0]
+    def _resolve(self, path: str) -> str | None:
+        """Map a request path to a file on disk, or None if it escapes the root.
+
+        Guards against `..` traversal (including URL-encoded `%2e%2e`) by
+        resolving symlinks/`..` and asserting the result stays inside the base.
+        """
+        clean = unquote(path.split("?", 1)[0].split("#", 1)[0])
         if clean.startswith("/data/"):
-            return os.path.join(self.data_dir, clean[len("/data/"):])
-        if clean in ("/", ""):
-            clean = "/index.html"
-        return os.path.join(self.dist_dir, clean.lstrip("/"))
+            base, rel = self.data_dir, clean[len("/data/") :]
+        else:
+            base = self.dist_dir
+            rel = "index.html" if clean in ("/", "") else clean.lstrip("/")
+        base = os.path.realpath(base)
+        full = os.path.realpath(os.path.join(base, rel))
+        if full != base and not full.startswith(base + os.sep):
+            return None
+        return full
 
     def _parse_range(self, size: int) -> tuple[int, int] | None:
         rng = self.headers.get("Range")
         if not rng or not rng.startswith("bytes="):
             return None
         try:
-            s, e = rng[len("bytes="):].split("-", 1)
+            s, e = rng[len("bytes=") :].split("-", 1)
             start = int(s) if s.strip() else 0
             end = int(e) if e.strip() else size - 1
         except ValueError:
@@ -48,13 +59,13 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _serve(self, head: bool) -> None:
         fpath = self._resolve(self.path)
-        if not os.path.isfile(fpath):
+        if fpath is None or not os.path.isfile(fpath):
             self.send_error(404)
             return
         size = os.path.getsize(fpath)
         ctype = mimetypes.guess_type(fpath)[0] or "application/octet-stream"
         rng = self._parse_range(size)
-        start, end = (rng if rng else (0, size - 1))
+        start, end = rng if rng else (0, size - 1)
         length = end - start + 1
 
         self.send_response(206 if rng else 200)

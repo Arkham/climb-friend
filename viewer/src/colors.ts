@@ -21,7 +21,8 @@ export function classify(offset: number, t: Thresholds): BalanceState {
  *  so threshold sliders re-color instantly with no re-analysis. */
 export function colorForFrame(f: Frame, t: Thresholds): { key: string; css: string } {
   const b = f.balance;
-  const scored = b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
+  const scored =
+    b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
   const key = scored ? classify(b.offset as number, t) : b.state;
   return { key, css: STATE_COLORS[key] ?? "#ffffff" };
 }
@@ -51,6 +52,7 @@ export function blendColor(offset: number, t: Thresholds): string {
 /** Overlay color: continuous blend for scored frames, fixed color otherwise. */
 export function overlayColor(f: Frame, t: Thresholds): string {
   const b = f.balance;
-  const scored = b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
+  const scored =
+    b.offset != null && (b.state === "green" || b.state === "yellow" || b.state === "red");
   return scored ? blendColor(b.offset as number, t) : (STATE_COLORS[b.state] ?? "#ffffff");
 }

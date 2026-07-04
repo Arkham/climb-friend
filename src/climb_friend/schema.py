@@ -8,13 +8,6 @@ BalanceState = Literal["green", "yellow", "red", "dynamic", "idle", "no_pose", "
 BaseKind = Literal["two_feet", "one_foot", "none"]
 
 
-class Landmark(BaseModel):
-    name: str
-    x: float
-    y: float
-    v: float
-
-
 class Point(BaseModel):
     x: float
     y: float
@@ -49,7 +42,8 @@ class Frame(BaseModel):
     t: float
     confidence: float
     active: bool
-    landmarks: list[Landmark]
+    # Per-frame [x, y] in normalized coords, ordered to match `landmark_names`.
+    landmarks: list[tuple[float, float]]
     cog: Point | None
     contacts: Contacts | None
     base_of_support: BaseOfSupport | None
@@ -82,4 +76,6 @@ class Analysis(BaseModel):
     params: dict
     floor: FloorInfo
     climb_window: ClimbWindow
+    # Body-part name for each landmark index, declared once (not per frame).
+    landmark_names: list[str]
     frames: list[Frame]
