@@ -9,6 +9,8 @@ interactive viewer and export as an annotated video.
 The goal is pedagogical: seeing *when* and *why* your weight is off your base of
 support helps you climb more efficiently.
 
+![The climb-friend viewer: pose skeleton, center-of-gravity line, and per-frame balance verdict alongside climb stats and controls](images/demo.webp)
+
 See [`docs/superpowers/specs/2026-07-03-climb-friend-design.md`](docs/superpowers/specs/2026-07-03-climb-friend-design.md)
 for the full design.
 
